@@ -30,6 +30,22 @@
 | [技術スタック](docs/技術スタック.md) | 使う技術と選んだ理由、中級との違い、費用の抑え方 |
 | [データ設計](docs/データ設計.md) | ER 図、テーブル、索引 |
 
+## 開発の始め方
+
+Docker Desktop を起動しておく。
+
+1. `.env.example` を写して `.env` を作り、「ここに〜」のパスワードを自分で決めた値に書き換える（`.env` は GitHub に上げない）
+2. MySQL（3306）と、S3 のまねの LocalStack（4566）を起動する
+
+```powershell
+docker compose up -d --wait   # 2つが healthy になるまで待つ
+docker compose ps             # 状態を見る
+docker compose down           # 止める（データは残る）
+```
+
+- MySQL は、はじめて起動したときに `scripts/mysql/init` が動き、Prisma Migrate のシャドウ用の権限を付ける。`.env` のユーザー名を変えたときは、`docker compose down -v` でデータごと消してから起動し直す
+- LocalStack は、起動のたびに `scripts/localstack/init` が写真用のバケットを作る（LocalStack は止めると中身が消える）
+
 ## 状態
 
-段階0（ひな形）の前。文書を書いたところ。
+段階0（ひな形）の途中。MySQL と LocalStack が動く。
