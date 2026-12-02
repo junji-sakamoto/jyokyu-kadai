@@ -1,0 +1,3 @@
+# コンテナの中（Linux）で動くスクリプトは、Windows でも改行を LF のままにする。
+# CRLF になると、bash が「\r」を読めずに止まる。
+*.sh text eol=lf
