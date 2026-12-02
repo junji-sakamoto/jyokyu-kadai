@@ -1,0 +1,15 @@
+// データベースのテーブルの形（docs/データ設計.md）。
+// テーブルは段階ごとに足す。変えたら `npm run db:migrate` で SQL のファイルを作り、データベースに当てる。
+// 接続先は prisma7.config.ts に書く。
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  // このサーバーは ESM（package.json の "type": "module"）なので、ESM の形で作り、import の末尾を .js にする
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "mysql"
+}

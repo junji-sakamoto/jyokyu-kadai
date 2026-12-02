@@ -1,0 +1,21 @@
+node_modules
+dist
+coverage
+
+# 秘密の値。接続情報は、リポジトリの一番上の .env に書く
+.env
+
+# Prisma が schema.prisma から作るコード（npm install と npm run build のときに作り直す）
+/src/generated/prisma
+
+# NestJS と Prisma のひな形が入れた、AI エージェント向けのスキルと説明。
+# 手元では Claude Code が使うが、リポジトリには入れない（ひな形の道具が作り直せる）
+/.agents/
+/.claude/
+/.windsurf/
+/skills-lock.json
+/AGENTS.md
+/CLAUDE.md
+
+# TypeScript の組み立ての途中の記録
+*.tsbuildinfo
