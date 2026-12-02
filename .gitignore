@@ -1,0 +1,34 @@
+# 秘密の値（データベースのパスワード、AWS のアクセスキー、JWT の鍵）
+.env
+.env.*
+!.env.example
+
+# Claude Code の、人ごとの設定
+.claude/settings.local.json
+
+# Node.js（画面とサーバー）
+node_modules/
+dist/
+coverage/
+*.log
+logs/
+
+# テストの結果（Playwright）
+test-results/
+playwright-report/
+blob-report/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+tfplan
+# 状態の置き場のバケットの名前（AWS のアカウントの番号が入る）
+backend.hcl
+
+# OS とエディタ
+.DS_Store
+Thumbs.db
+.idea/
