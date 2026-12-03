@@ -89,11 +89,11 @@ gh issue create --title "新規登録画面を作る" --label enhancement --body
 - プロセスを止めたときは、その名前と番号をユーザーに伝える。
 - 中級課題（`../cyukyu-timeline`）の画面（5173）と LocalStack（4566）は、同じ番地を使う。2つのアプリは同時に起動しない。
 
-起動の手順は、段階0（ひな形）を作るときに、スキル `start-servers`（`.claude/skills/start-servers/SKILL.md`）として、中級のものを写して直す。
+くわしい手順は、スキル `start-servers`（`.claude/skills/start-servers/SKILL.md`。中級のものを写して直した。#7）に書いてある。サーバーを起動するときは、必ずこのスキルを使う。
 
 ## 品質をチェックするときのルール
 
-品質のチェック（コードレビュー、標準から外れていないか、設計書と実装が合っているか）を頼まれたときは、スキル `quality-check`（`.claude/skills/quality-check/SKILL.md`）を使う。このスキルも、段階0で中級のものを写し、Vue・NestJS・Prisma に合わせて直す。
+品質のチェック（コードレビュー、標準から外れていないか、設計書と実装が合っているか）を頼まれたときは、必ずスキル `quality-check`（`.claude/skills/quality-check/SKILL.md`。中級のものを写し、Vue・NestJS・Prisma に合わせて直した。#7）を使う。
 
 ## GitHub 側の設定（参考）
 
