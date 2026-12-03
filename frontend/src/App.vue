@@ -1,27 +1,77 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
+import AppToast from '@/components/AppToast.vue'
+import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
+
+/** すべての画面に共通する枠（docs/画面設計.md 4章）。見出しは、ログインしているときだけ出す */
+const auth = useAuthStore()
+const toast = useToastStore()
+const router = useRouter()
+
+async function logout(): Promise<void> {
+  await auth.logout()
+  toast.show('ログアウトしました')
+  await router.push({ name: 'login' })
+}
 </script>
 
 <template>
-  <header class="app-header">
+  <header v-if="auth.user" class="app-header">
     <RouterLink to="/" class="app-title">読書記録 SNS</RouterLink>
+    <nav class="header-nav" aria-label="メニュー">
+      <RouterLink to="/" class="nav-icon" aria-label="ホーム" title="ホーム"><span aria-hidden="true">🏠</span></RouterLink>
+      <!-- 📚（自分の本棚）は、段階5で本棚の画面を作るときに足す -->
+      <button type="button" class="button button-small" @click="logout">ログアウト</button>
+    </nav>
   </header>
   <main class="app-main">
     <RouterView />
   </main>
+  <AppToast />
 </template>
 
 <style scoped>
 .app-header {
+  align-items: center;
+  background: var(--color-background);
   border-bottom: 1px solid var(--color-border);
-  padding: 12px 16px;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 8px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 
 .app-title {
   color: var(--color-text);
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   font-weight: bold;
   text-decoration: none;
+  white-space: nowrap;
+}
+
+.header-nav {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+}
+
+.nav-icon {
+  align-items: center;
+  border-radius: 8px;
+  display: inline-flex;
+  font-size: 1.3rem;
+  height: 40px;
+  justify-content: center;
+  text-decoration: none;
+  width: 40px;
+}
+
+.nav-icon:hover {
+  background: var(--color-surface);
 }
 
 .app-main {
