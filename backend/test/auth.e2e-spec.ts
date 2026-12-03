@@ -3,6 +3,7 @@
  * 根拠：docs/機能定義書/01_新規登録とログイン.md、docs/画面設計.md 13章
  */
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import request, { type Response } from 'supertest';
 import type { App } from 'supertest/types.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
@@ -155,6 +156,23 @@ describe('新規登録とログイン (e2e)', () => {
 
     it('AC-12 正しくないアクセストークンは 401（TOKEN_INVALID）', async () => {
       const res = await request(app.getHttpServer()).get('/api/auth/me').set('Cookie', 'access_token=broken').expect(401);
+      expect(res.body.code).toBe('TOKEN_INVALID');
+    });
+
+    it('AC-21 2つの Cookie の期限は、どちらもリフレッシュトークンと同じ7日（#34）', async () => {
+      const cookies = cookiesOf(await login({ email: valid.email, password: valid.password }));
+      expect(cookies.access_token).toMatch(/Max-Age=604800;/);
+      expect(cookies.refresh_token).toMatch(/Max-Age=604800;/);
+    });
+
+    it('AC-22 中身の期限（15分）を過ぎたアクセストークンは、ログインしていない（AUTH_REQUIRED）ではなく期限切れ（TOKEN_INVALID）になる（#34）', async () => {
+      const me = await prisma.user.findUniqueOrThrow({ where: { email: valid.email } });
+      // 同じ鍵で、期限を過ぎたトークンを作る（15分待つ代わり）
+      const expired = await new JwtService().signAsync(
+        { sub: me.id.toString(), exp: Math.floor(Date.now() / 1000) - 1 },
+        { secret: process.env.JWT_SECRET, algorithm: 'HS256' },
+      );
+      const res = await request(app.getHttpServer()).get('/api/auth/me').set('Cookie', `access_token=${expired}`).expect(401);
       expect(res.body.code).toBe('TOKEN_INVALID');
     });
 
