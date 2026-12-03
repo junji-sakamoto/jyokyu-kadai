@@ -882,6 +882,7 @@ function renderProfile(username, shelf) {
     h('div', { class: 'tabs', role: 'tablist', 'aria-label': '本棚' }, tab('reading', '読書中', reading.length), tab('finished', '読了', finished.length)),
     pagedList(current === 'finished' ? finished : reading, (r) => reviewCard(r), {
       empty: current === 'finished' ? '読了した本はありません' : '読書中の本はありません',
+      end: 'これ以上のレビューはありません',
     }));
 }
 
