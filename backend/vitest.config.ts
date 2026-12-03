@@ -9,6 +9,8 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    // リポジトリのテストは MySQL が要るので、窓口のテスト（vitest.config.e2e.ts）で流す（docs/テスト設計/00_方針.md 1章）
+    exclude: ['**/node_modules/**', '**/*.repository.spec.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

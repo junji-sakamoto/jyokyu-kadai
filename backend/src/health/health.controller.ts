@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { HealthCheck, HealthCheckService, PrismaHealthIndicator } from '@nestjs/terminus';
+import { Public } from '../auth/public.decorator.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /**
@@ -14,6 +15,8 @@ export class HealthController {
     private readonly prisma: PrismaService,
   ) {}
 
+  // ALB がログインせずに確かめるので、ログインなしで使える（機能定義書 01 4.5）
+  @Public()
   @Get()
   @HealthCheck()
   check() {

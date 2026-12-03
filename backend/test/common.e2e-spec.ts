@@ -9,6 +9,7 @@ import { Body, Controller, Get, INestApplication, Post } from '@nestjs/common';
 import { IsString, Length } from 'class-validator';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { Public } from '../src/auth/public.decorator.js';
 import { AppException } from '../src/common/errors/app.exception.js';
 import { createTestApp, TEST_ORIGIN } from './support/create-test-app.js';
 
@@ -18,6 +19,8 @@ class EchoDto {
   name!: string;
 }
 
+// 共通の仕組みだけを確かめるので、ログインなしで使える窓口にする（ログインの確かめは auth.e2e-spec.ts）
+@Public()
 @Controller('_test')
 class TestController {
   @Post('echo')

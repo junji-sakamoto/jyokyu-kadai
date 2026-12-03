@@ -6,7 +6,8 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    include: ['**/*.e2e-spec.ts'],
+    // 窓口のテストと、MySQL が要るリポジトリのテスト
+    include: ['**/*.e2e-spec.ts', 'src/**/*.repository.spec.ts'],
     globalSetup: ['./test/support/global-setup.ts'],
     // コンテナの立ち上げに時間がかかるので、長めに待つ
     hookTimeout: 120_000,
