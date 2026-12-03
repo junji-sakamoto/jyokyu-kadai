@@ -37,4 +37,12 @@ export class RefreshTokensRepository {
   async deleteFamily(familyId: string): Promise<void> {
     await this.prisma.refreshToken.deleteMany({ where: { familyId } });
   }
+
+  /**
+   * その人の、期限が切れたトークンを消す（行がたまり続けないように。#38）。
+   * 使用済みでも期限内の行は残す（使い回しを見抜くのに使うため。機能定義書 01 4.3）
+   */
+  async deleteExpired(userId: bigint, now: Date): Promise<void> {
+    await this.prisma.refreshToken.deleteMany({ where: { userId, expiresAt: { lte: now } } });
+  }
 }

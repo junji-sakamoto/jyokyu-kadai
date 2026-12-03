@@ -49,6 +49,7 @@ describe('AuthService', () => {
     findByHash: ReturnType<typeof vi.fn>;
     markUsed: ReturnType<typeof vi.fn>;
     deleteFamily: ReturnType<typeof vi.fn>;
+    deleteExpired: ReturnType<typeof vi.fn>;
   };
   let tokens: {
     signAccessToken: ReturnType<typeof vi.fn>;
@@ -64,6 +65,7 @@ describe('AuthService', () => {
       findByHash: vi.fn(),
       markUsed: vi.fn().mockResolvedValue(true),
       deleteFamily: vi.fn().mockResolvedValue(undefined),
+      deleteExpired: vi.fn().mockResolvedValue(undefined),
     };
     tokens = {
       signAccessToken: vi.fn().mockResolvedValue('access'),
@@ -232,6 +234,19 @@ describe('AuthService', () => {
       refreshTokens.findByHash.mockResolvedValue(null);
       await expect(service.logout('unknown')).resolves.toBeUndefined();
       expect(refreshTokens.deleteFamily).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('期限切れのトークンの片付け', () => {
+    it('AS-20 トークンを出すとき（登録・ログイン・出し直し）、その人の期限切れの行を消す', async () => {
+      users.create.mockImplementation(async (data: Partial<User>) => user(data));
+      await service.register({ email: 'a@example.com', password: 'password123', username: 'a' });
+      users.findByEmail.mockResolvedValue(user());
+      await service.login({ email: 'yamada@example.com', password: 'password123' });
+      refreshTokens.findByHash.mockResolvedValue(record());
+      await service.refresh('old');
+      expect(refreshTokens.deleteExpired).toHaveBeenCalledTimes(3);
+      expect(refreshTokens.deleteExpired).toHaveBeenCalledWith(1n, expect.any(Date));
     });
   });
 });
