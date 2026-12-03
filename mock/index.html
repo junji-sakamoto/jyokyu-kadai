@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>読書記録 SNS（画面モック）</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- モックであることのお知らせ -->
+  <div class="mock-banner">
+    画面の見本（モック）です。データは保存しません。画面を読み込み直すと、最初の状態に戻ります。<br>
+    見本のユーザー：<code>yamada@example.com</code>、<code>suzuki@example.com</code>、<code>sato@example.com</code> など（パスワードはどれも <code>password123</code>）
+    <button type="button" id="mock-switch" class="button button-small mock-switch" hidden>ユーザーを切り替える（モックだけ）</button>
+  </div>
+
+  <!-- 共通の見出し（S-1、S-2 では出さない。画面設計 4章） -->
+  <header id="app-header" class="app-header" hidden>
+    <a href="#/" class="app-name">読書記録 SNS</a>
+    <nav class="header-nav" aria-label="メニュー">
+      <a href="#/" class="nav-icon" aria-label="ホーム" title="ホーム"><span aria-hidden="true">🏠</span></a>
+      <a href="#/" id="nav-me" class="nav-icon" aria-label="自分の本棚" title="自分の本棚"><span aria-hidden="true">📚</span></a>
+      <button type="button" id="logout-button" class="button button-small">ログアウト</button>
+    </nav>
+  </header>
+
+  <!-- 画面の中身（script.js が作る） -->
+  <main id="view" class="view"></main>
+
+  <!-- スマートフォンの「✏」（S-9 を開く。画面設計 7章） -->
+  <button type="button" id="fab" class="fab" aria-label="レビューを書く" hidden>✏</button>
+
+  <!-- お知らせ（トースト）。ダイアログより前に出すため popover にする -->
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual"></div>
+
+  <!-- S-8 確認ダイアログ -->
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-message">
+    <p id="confirm-message"></p>
+    <div class="dialog-buttons">
+      <button type="button" id="confirm-cancel" class="button">キャンセル</button>
+      <button type="button" id="confirm-ok" class="button button-primary"></button>
+    </div>
+  </dialog>
+
+  <!-- S-9 レビューのダイアログ（作る形・編集の形） -->
+  <dialog id="review-dialog" class="dialog dialog-wide" aria-labelledby="review-dialog-title">
+    <h2 id="review-dialog-title"></h2>
+    <div id="review-dialog-body"></div>
+  </dialog>
+
+  <!-- ユーザーを切り替える（モックだけ） -->
+  <dialog id="switch-dialog" class="dialog" aria-labelledby="switch-title">
+    <h2 id="switch-title">ユーザーを切り替える（モックだけ）</h2>
+    <p class="hint">複数のユーザーの動きを確かめるための、モックだけの機能です。本物のアプリでは、ブラウザを分けて別々にログインします。</p>
+    <div id="switch-list" class="switch-list"></div>
+    <div class="dialog-buttons">
+      <button type="button" id="switch-cancel" class="button">閉じる</button>
+    </div>
+  </dialog>
+
+  <script src="script.js"></script>
+</body>
+</html>
