@@ -48,4 +48,4 @@ docker compose down           # 止める（データは残る）
 
 ## 状態
 
-段階0（ひな形）の途中。MySQL と LocalStack が動く。
+段階0（ひな形）の途中。MySQL と LocalStack、サーバー（[backend](backend/README.md)）、画面（[frontend](frontend/README.md)）のひな形が動く。
