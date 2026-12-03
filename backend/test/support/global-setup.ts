@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { MySqlContainer, type StartedMySqlContainer } from '@testcontainers/mysql';
 
 /**
@@ -25,6 +26,10 @@ export async function setup(): Promise<void> {
   process.env.DB_HOST = container.getHost();
   process.env.DB_PORT = String(container.getPort());
   process.env.ALLOWED_ORIGINS = 'http://localhost:5173';
+  // JWT の鍵は、テストのたびにその場で作る（秘密の値をファイルに書かない）
+  process.env.JWT_SECRET = randomBytes(48).toString('base64');
+  // テストでは Cookie の Secure を付けない（HTTP で確かめるため）。付くことは別のテストで確かめる
+  delete process.env.COOKIE_SECURE;
 
   execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], {
     env: process.env,

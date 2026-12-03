@@ -13,6 +13,10 @@ npm run start:dev    # http://localhost:3000 で起動する（変更すると�
 
 `http://localhost:3000/health` で、サーバーとデータベースが動いているかを確かめられる（動いていれば 200、データベースにつながらなければ 503）。
 
+はじめて動かすときは、`.env` に `JWT_SECRET` を足し（`.env.example` に作り方がある）、`npm run db:migrate` でテーブルを作る。
+
+窓口は、すべて `/api` で始まる（`/health` だけは外）。手元では、API 仕様書の画面（Swagger UI）を `http://localhost:3000/api/docs` で開ける。窓口の一覧と、送るもの・返すものの形が見られ、その場で頼みを送れる（データを変える頼みには、送り元〈Origin〉の確認があるので、画面から送る）。
+
 ## コマンド
 
 | コマンド | すること |
