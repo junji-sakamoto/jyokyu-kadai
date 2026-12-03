@@ -84,4 +84,17 @@ describe('RefreshTokensRepository', () => {
     const error = await repo.create({ userId, tokenHash: hash('a'), familyId: FAMILY_B, expiresAt }).catch((e: unknown) => e);
     expect(isUniqueViolation(error)).toBe(true);
   });
+
+  it('RT-08 期限切れの行だけを消す。期限内の行（使用済みも）と、ほかの人の行は残す（#38）', async () => {
+    const past = new Date(Date.now() - 1000);
+    const other = await new UsersRepository(prisma).create({ email: 'b@example.com', passwordHash: 'x', username: 'b', displayName: 'b' });
+    await repo.create({ userId, tokenHash: hash('a'), familyId: FAMILY_A, expiresAt: past });
+    const used = await repo.create({ userId, tokenHash: hash('b'), familyId: FAMILY_A, expiresAt });
+    await repo.markUsed(used.id, new Date());
+    await repo.create({ userId: other.id, tokenHash: hash('c'), familyId: FAMILY_B, expiresAt: past });
+    await repo.deleteExpired(userId, new Date());
+    expect(await repo.findByHash(hash('a'))).toBeNull();
+    expect(await repo.findByHash(hash('b'))).not.toBeNull();
+    expect(await repo.findByHash(hash('c'))).not.toBeNull();
+  });
 });

@@ -118,6 +118,8 @@ export class AuthService {
   }
 
   private async issueTokens(userId: bigint, familyId: string): Promise<IssuedTokens> {
+    // トークンを出すたびに、その人の期限切れの行を片付ける（行がたまり続けないように。#38）
+    await this.refreshTokens.deleteExpired(userId, new Date());
     const refreshToken = this.tokens.generateRefreshToken();
     await this.refreshTokens.create({
       userId,

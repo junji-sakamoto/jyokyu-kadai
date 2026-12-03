@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import AppToast from '@/components/AppToast.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -9,10 +10,18 @@ const auth = useAuthStore()
 const toast = useToastStore()
 const router = useRouter()
 
+/** 送っているあいだは、ログアウトを押せなくする（二度押しの防止。docs/画面設計.md 4章。#38） */
+const loggingOut = ref(false)
+
 async function logout(): Promise<void> {
-  await auth.logout()
-  toast.show('ログアウトしました')
-  await router.push({ name: 'login' })
+  loggingOut.value = true
+  try {
+    await auth.logout()
+    toast.show('ログアウトしました')
+    await router.push({ name: 'login' })
+  } finally {
+    loggingOut.value = false
+  }
 }
 </script>
 
@@ -22,7 +31,7 @@ async function logout(): Promise<void> {
     <nav class="header-nav" aria-label="メニュー">
       <RouterLink to="/" class="nav-icon" aria-label="ホーム" title="ホーム"><span aria-hidden="true">🏠</span></RouterLink>
       <!-- 📚（自分の本棚）は、段階5で本棚の画面を作るときに足す -->
-      <button type="button" class="button button-small" @click="logout">ログアウト</button>
+      <button type="button" class="button button-small" :disabled="loggingOut" @click="logout">ログアウト</button>
     </nav>
   </header>
   <main class="app-main">

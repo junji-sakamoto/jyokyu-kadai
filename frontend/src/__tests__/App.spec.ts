@@ -61,4 +61,16 @@ describe('App', () => {
     expect(useToastStore().message).toBe('ログアウトしました')
     expect(screen.queryByRole('banner')).not.toBeInTheDocument()
   })
+
+  it('HD-03 ログアウトを送っているあいだは、ボタンを押せない（#38）', async () => {
+    let finish: () => void = () => {}
+    vi.mocked(authApi.logout).mockReturnValue(new Promise<void>((resolve) => (finish = resolve)))
+    const { u } = await setup(true)
+    const button = screen.getByRole('button', { name: 'ログアウト' })
+    await u.click(button)
+    expect(button).toBeDisabled()
+    await u.click(button)
+    expect(authApi.logout).toHaveBeenCalledTimes(1)
+    finish()
+  })
 })
