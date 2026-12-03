@@ -1,24 +1,20 @@
-import { Test, TestingModule } from '@nestjs/testing';
+/**
+ * /health の窓口テスト（#4）。#28 から、使い捨ての MySQL（Testcontainers）につなぐ。
+ * データベースにつながらないときの 503 は、src/common/errors の単体テストで確かめる。
+ */
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types.js';
-import { AppModule } from './../src/app.module.js';
+import type { App } from 'supertest/types.js';
+import { createTestApp } from './support/create-test-app.js';
 
-// 先に `docker compose up -d --wait` で MySQL を起動しておく。
-// （段階1で、Testcontainers でテストのたびに MySQL を立ち上げる形に変える）
 describe('GET /health (e2e)', () => {
   let app: INestApplication<App>;
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
+  beforeAll(async () => {
+    app = await createTestApp();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
   });
 
