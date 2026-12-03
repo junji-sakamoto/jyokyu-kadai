@@ -1,0 +1,832 @@
+/*
+ * 読書記録 SNS 画面モックの見た目。
+ * 色の変数は frontend/src/assets/main.css と同じ。OS の暗い表示（ダークモード）にも合わせる。
+ * 決まりは docs/画面設計.md 4章（768px で並べ方を変える、フォーカスの枠など）。
+ */
+:root {
+  --color-background: #ffffff;
+  --color-surface: #f6f8fa;
+  --color-text: #1f2328;
+  --color-muted: #59636e;
+  --color-border: #d1d9e0;
+  --color-accent: #0969da;
+  --color-accent-text: #ffffff;
+  --color-danger: #cf222e;
+  --color-warn: #9a6700;
+  --color-star: #bf8700;
+  --color-reading: #0969da;
+  --color-finished: #1a7f37;
+  --color-mock: #fff8c5;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #0d1117;
+    --color-surface: #151b23;
+    --color-text: #e6edf3;
+    --color-muted: #9198a1;
+    --color-border: #3d444d;
+    --color-accent: #4493f8;
+    --color-accent-text: #0d1117;
+    --color-danger: #f85149;
+    --color-warn: #d29922;
+    --color-star: #e3b341;
+    --color-reading: #4493f8;
+    --color-finished: #3fb950;
+    --color-mock: #3a3000;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  line-height: 1.6;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+/* キーボードで選んでいる部品に、太い枠を出す（画面設計 4章） */
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ===== モックのお知らせ ===== */
+.mock-banner {
+  background: var(--color-mock);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.8rem;
+  padding: 6px 16px;
+}
+
+.mock-banner code {
+  font-size: 0.75rem;
+}
+
+.mock-switch {
+  margin-left: 8px;
+}
+
+/* ===== 見出し ===== */
+.app-header {
+  align-items: center;
+  background: var(--color-background);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 8px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.app-name {
+  color: var(--color-text);
+  font-size: 1.15rem;
+  font-weight: bold;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.header-nav {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+}
+
+.nav-icon {
+  align-items: center;
+  border-radius: 8px;
+  color: var(--color-text);
+  display: inline-flex;
+  font-size: 1.3rem;
+  height: 40px;
+  justify-content: center;
+  text-decoration: none;
+  width: 40px;
+}
+
+.nav-icon:hover {
+  background: var(--color-surface);
+}
+
+/* ===== 画面の中身 ===== */
+.view {
+  margin: 0 auto;
+  max-width: 640px;
+  padding: 16px 16px 96px;
+}
+
+.card {
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  margin-bottom: 12px;
+  padding: 16px;
+}
+
+.section h1,
+.section h2 {
+  margin-top: 0;
+}
+
+.empty {
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.hint {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+/* ===== ボタン ===== */
+.button {
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  font-weight: bold;
+  padding: 6px 16px;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--color-surface);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.button-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.button-primary:hover:not(:disabled) {
+  background: var(--color-accent);
+  filter: brightness(1.1);
+}
+
+.button-danger {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #ffffff;
+}
+
+.button-danger:hover:not(:disabled) {
+  background: var(--color-danger);
+  filter: brightness(1.1);
+}
+
+.button-small {
+  font-size: 0.85rem;
+  padding: 3px 12px;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  color: var(--color-accent);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+
+.text-danger {
+  color: var(--color-danger);
+}
+
+/* 押せない理由を出すために、押せないボタンを包む。
+   押せないボタンは押しても合図を出さないので、合図をボタンに届けず、包んだ span で受け取る（中級のモックと同じ） */
+.guard {
+  display: inline-block;
+}
+
+.guard:has(button:disabled) {
+  cursor: not-allowed;
+}
+
+.guard button:disabled {
+  pointer-events: none;
+}
+
+.back-link {
+  background: none;
+  border: none;
+  color: var(--color-accent);
+  cursor: pointer;
+  font: inherit;
+  margin-bottom: 8px;
+  padding: 4px 0;
+}
+
+/* ===== 入力欄 ===== */
+.field {
+  margin-bottom: 14px;
+}
+
+.field label,
+.field legend {
+  display: block;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+
+.field fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.required {
+  color: var(--color-danger);
+  font-size: 0.8rem;
+  font-weight: normal;
+  margin-left: 4px;
+}
+
+.input,
+.textarea {
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  font: inherit;
+  padding: 8px 10px;
+  width: 100%;
+}
+
+.textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.input:focus,
+.textarea:focus {
+  border-color: var(--color-accent);
+}
+
+.field-error {
+  color: var(--color-danger);
+  font-size: 0.85rem;
+  margin: 4px 0 0;
+}
+
+.form-error {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  border-radius: 8px;
+  color: var(--color-danger);
+  padding: 8px 12px;
+}
+
+.counter {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.counter.warn {
+  color: var(--color-warn);
+  font-weight: bold;
+}
+
+.counter.over {
+  color: var(--color-danger);
+  font-weight: bold;
+}
+
+.form-actions {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.radio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.radio-row label {
+  display: inline-flex;
+  font-weight: normal;
+  gap: 4px;
+}
+
+/* ===== ログインと新規登録 ===== */
+.auth {
+  margin: 32px auto;
+  max-width: 400px;
+}
+
+.auth h1 {
+  text-align: center;
+}
+
+.auth .button-primary {
+  width: 100%;
+}
+
+.auth-switch {
+  margin-top: 16px;
+  text-align: center;
+}
+
+/* ===== タブ ===== */
+.tabs {
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  margin-bottom: 12px;
+}
+
+.tab {
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  flex: 1;
+  font: inherit;
+  font-weight: bold;
+  padding: 10px;
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.timeline-top {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+/* ===== レビューの表示（画面設計 7章） ===== */
+.review-meta {
+  align-items: baseline;
+  color: var(--color-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+  gap: 4px 6px;
+}
+
+.user-link {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.user-link:hover .display-name {
+  text-decoration: underline;
+}
+
+.display-name {
+  font-weight: bold;
+}
+
+.handle {
+  color: var(--color-muted);
+}
+
+.review-main {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.review-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.book-title {
+  color: var(--color-text);
+  font-size: 1.1rem;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+a.book-title:hover {
+  text-decoration: underline;
+}
+
+.book-author {
+  color: var(--color-muted);
+  margin-left: 8px;
+}
+
+.rating-line {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.stars {
+  color: var(--color-star);
+  letter-spacing: 1px;
+}
+
+.stars-text {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.badge {
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: bold;
+  padding: 0 10px;
+}
+
+.badge-reading {
+  color: var(--color-reading);
+}
+
+.badge-finished {
+  color: var(--color-finished);
+}
+
+.review-body {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* 一覧では感想を5行までにする（画面設計 7章） */
+.review-body.clamp {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  display: -webkit-box;
+  overflow: hidden;
+}
+
+.photo-thumb {
+  border-radius: 8px;
+  flex: 0 0 120px;
+  height: 160px;
+  object-fit: cover;
+  width: 120px;
+}
+
+.photo-full {
+  border-radius: 8px;
+  display: block;
+  margin: 10px 0;
+  max-height: 480px;
+  object-fit: contain;
+  width: 100%;
+}
+
+.review-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 10px;
+}
+
+.action {
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: 999px;
+  color: var(--color-muted);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 4px;
+  padding: 2px 8px;
+  text-decoration: none;
+}
+
+.action:hover {
+  background: var(--color-surface);
+}
+
+.action.on {
+  color: var(--color-accent);
+  font-weight: bold;
+}
+
+.action-static {
+  color: var(--color-muted);
+  padding: 2px 8px;
+}
+
+.owner-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.edited {
+  text-decoration: underline dotted;
+}
+
+/* ===== 返信 ===== */
+.reply {
+  border-top: 1px solid var(--color-border);
+  padding: 10px 0;
+}
+
+.reply:first-child {
+  border-top: none;
+}
+
+.reply-head {
+  align-items: baseline;
+  display: flex;
+  gap: 6px;
+}
+
+.reply-head .button {
+  margin-left: auto;
+}
+
+.reply-body {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.reply-form .form-actions {
+  margin-top: 6px;
+}
+
+/* ===== プロフィール ===== */
+.profile-head {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.profile-name {
+  font-size: 1.3rem;
+  margin: 0;
+}
+
+.followed-by {
+  background: var(--color-surface);
+  border-radius: 4px;
+  font-size: 0.8rem;
+  margin-left: 6px;
+  padding: 0 6px;
+}
+
+.profile-bio {
+  margin: 8px 0;
+  white-space: pre-wrap;
+}
+
+.profile-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.profile-stats a,
+.profile-stats span {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.profile-stats a:hover {
+  text-decoration: underline;
+}
+
+.profile-stats strong {
+  margin-right: 2px;
+}
+
+/* ===== ユーザーの一覧 ===== */
+.user-row {
+  align-items: flex-start;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 10px 0;
+}
+
+.user-row:first-child {
+  border-top: none;
+}
+
+.user-row-bio {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--color-muted);
+  display: -webkit-box;
+  font-size: 0.9rem;
+  margin: 2px 0 0;
+  overflow: hidden;
+}
+
+/* ===== 続きの読み込み ===== */
+.list-footer {
+  color: var(--color-muted);
+  padding: 12px;
+  text-align: center;
+}
+
+/* ===== お知らせ（トースト） =====
+   ダイアログ（<dialog>）を開いているときも前に出すため、popover にしている。
+   popover の初めの見た目（画面の真ん中に置く）を打ち消して、画面の下に置く */
+.toast {
+  background: var(--color-text);
+  border: none;
+  border-radius: 8px;
+  bottom: 24px;
+  color: var(--color-background);
+  inset: auto auto 24px 50%;
+  margin: 0;
+  max-width: calc(100% - 32px);
+  padding: 10px 18px;
+  position: fixed;
+  transform: translateX(-50%);
+}
+
+.toast.error {
+  background: var(--color-danger);
+  color: #ffffff;
+}
+
+/* ===== スマートフォンの「✏」（画面設計 7章） ===== */
+.fab {
+  display: none;
+}
+
+/* ===== ダイアログ ===== */
+.dialog {
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text);
+  max-width: min(440px, calc(100% - 32px));
+  padding: 20px;
+}
+
+.dialog-wide {
+  max-width: min(560px, calc(100% - 32px));
+  width: 100%;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.dialog h2 {
+  margin-top: 0;
+}
+
+.dialog-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+/* 星評価（ラジオボタンを星の形に見せる。キーボードの矢印でも選べる） */
+.star-input {
+  align-items: center;
+  display: flex;
+  gap: 2px;
+}
+
+.star-input input {
+  height: 1px;
+  opacity: 0;
+  position: absolute;
+  width: 1px;
+}
+
+.star-input label {
+  color: var(--color-border);
+  cursor: pointer;
+  font-size: 1.8rem;
+  font-weight: normal;
+  line-height: 1;
+  margin: 0;
+  padding: 0 2px;
+}
+
+.star-input label.on {
+  color: var(--color-star);
+}
+
+.star-input input:focus-visible + label {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.star-input .stars-text {
+  margin-left: 8px;
+}
+
+.photo-preview {
+  align-items: flex-start;
+  display: inline-flex;
+  gap: 6px;
+  margin-top: 6px;
+  position: relative;
+}
+
+.photo-preview img {
+  border-radius: 6px;
+  height: 120px;
+  object-fit: cover;
+  width: 90px;
+}
+
+.switch-list {
+  display: grid;
+  gap: 6px;
+}
+
+/* ===== スマートフォンの並べ方（768px より狭いとき。画面設計 4章） ===== */
+@media (max-width: 767px) {
+  .view {
+    padding: 12px 12px 96px;
+  }
+
+  .timeline-top {
+    display: none;
+  }
+
+  .fab {
+    align-items: center;
+    background: var(--color-accent);
+    border: none;
+    border-radius: 50%;
+    bottom: 24px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+    color: var(--color-accent-text);
+    cursor: pointer;
+    display: flex;
+    font-size: 1.5rem;
+    height: 56px;
+    justify-content: center;
+    position: fixed;
+    right: 20px;
+    width: 56px;
+    z-index: 20;
+  }
+
+  .fab[hidden] {
+    display: none;
+  }
+
+  /* 写真は感想の上に横いっぱいに出す */
+  .review-main {
+    flex-direction: column-reverse;
+  }
+
+  .photo-thumb {
+    flex-basis: auto;
+    height: 200px;
+    width: 100%;
+  }
+
+  .book-author {
+    display: block;
+    margin-left: 0;
+  }
+
+  .owner-buttons {
+    margin-left: 0;
+    width: 100%;
+  }
+}
