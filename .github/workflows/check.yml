@@ -108,6 +108,7 @@ jobs:
         run: npm run build
 
   backend-test:
+    # この名前は、main のルールセットの「必須の点検」に登録している。変えるときはルールセットも直す（CLAUDE.md）
     name: サーバー：単体と窓口のテスト（Vitest、Supertest、MySQL）
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -118,22 +119,17 @@ jobs:
           node-version: '26'
           cache: npm
           cache-dependency-path: backend/package-lock.json
-      # 手元と同じ compose.yaml で MySQL を立ち上げる（文字コード、照合順序、UTC、シャドウ用の権限も同じになる）。
-      # GitHub Actions のサービスコンテナでは、MySQL の起動オプションを渡せないため
-      - name: MySQL を起動する
-        run: docker compose up -d --wait db
       - name: 部品を入れる（Prisma のコードも作る）
         working-directory: backend
         run: npm ci
       - name: 単体テスト（カバレッジも測る）
         working-directory: backend
         run: npm run test:cov
-      - name: 窓口のテスト（MySQL につなぐ）
+      # 窓口のテストは、使い捨ての MySQL を Testcontainers で自分で立ち上げる（ランナーに Docker が入っている。#28）。
+      # 手元の compose.yaml と同じ版・同じ起動オプション（test/support/global-setup.ts）
+      - name: 窓口のテスト（使い捨ての MySQL につなぐ）
         working-directory: backend
         run: npm run test:e2e
-      - name: 失敗したときに MySQL のログを出す
-        if: failure()
-        run: docker compose logs db
       - name: カバレッジの報告を残す
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

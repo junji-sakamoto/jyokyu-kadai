@@ -1,9 +1,11 @@
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { configureApp } from './common/configure-app.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  configureApp(app);
   // 止めるとき（Ctrl+C、ECS の停止）に、データベースの接続をきちんと閉じる
   app.enableShutdownHooks();
   // 待ち受ける範囲：手元では自分のパソコン（127.0.0.1）からだけつながるようにする（同じ Wi-Fi のほかの端末から届かないように。#22）。

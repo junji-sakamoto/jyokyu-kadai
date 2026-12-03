@@ -19,7 +19,7 @@ npm run start:dev    # http://localhost:3000 で起動する（変更すると�
 | --- | --- |
 | `npm run check` | Oxlint（警告も失敗にする）と型のチェック |
 | `npm test` | 単体テスト（Vitest） |
-| `npm run test:e2e` | 窓口のテスト（Vitest と Supertest）。MySQL を起動しておく |
+| `npm run test:e2e` | 窓口のテスト（Vitest と Supertest）。使い捨ての MySQL を Testcontainers で立ち上げてから流す（Docker Desktop を起動しておく。ふだんの MySQL には触らない） |
 | `npm run build` | `dist` に組み立てる |
 | `npm run db:migrate` | `prisma/schema.prisma` の変更から SQL を作り、データベースに当てる |
 | `npm run db:studio` | ブラウザでデータベースの中身を見る |
