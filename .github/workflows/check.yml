@@ -1,0 +1,178 @@
+# CI：プルリクエストと main への取り込みのたびに、画面とサーバーのコードを自動で点検する（#6）。
+# 中級（../cyukyu-timeline）の check.yml を手本にした。静的解析とテストを、画面とサーバーで別々の仕事に分け、
+# どこで落ちたかが PR の画面で一目でわかるようにする。
+# 手元で同じ点検をするには：
+# - 画面（frontend）：npm run check、npm test、npm run build、npm run e2e
+# - サーバー（backend）：npm run check、npm run build、npm test、npm run test:e2e（MySQL を起動しておく）
+# テストの報告とカバレッジは、実行の画面の「Artifacts」に 7日残る。
+# main はルールセットで守っている（直接プッシュの禁止など）が、「CI が通らないと取り込めない」設定はまだ付けていない。
+# 取り込む前に、すべての仕事が通っていることを目で確かめる
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # GitHub の Actions の画面から、手で始める
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同じ PR に続けてプッシュしたら、古い実行を止める（main は止めない）
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# サーバーの部品を入れるとき（npm ci）に、Prisma がコードを作る。そのとき prisma7.config.ts が接続情報を読むので、
+# CI 専用の値を渡す。データベースは、この実行の中だけで立ち上げて消すので、秘密の値ではない
+env:
+  MYSQL_DATABASE: jyokyukadai_ci
+  MYSQL_USER: ci
+  MYSQL_PASSWORD: ci-password
+  MYSQL_ROOT_PASSWORD: ci-root-password
+
+jobs:
+  # ===== 1. 画面（フロントエンド） =====
+  frontend-lint:
+    name: 画面：静的解析とビルド（Oxlint、型のチェック、ビルド）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 部品を入れる
+        run: npm ci
+      - name: Lint（Oxlint。警告1つで失敗）
+        run: npm run lint
+      - name: 型のチェック（vue-tsc）
+        run: npm run typecheck
+      - name: ビルド
+        run: npm run build-only
+
+  frontend-test:
+    name: 画面：単体テスト（Vitest、カバレッジ）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 部品を入れる
+        run: npm ci
+      - name: 単体テスト（カバレッジも測る）
+        run: npm run test:coverage
+      - name: カバレッジの報告を残す
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          retention-days: 7
+
+  # ===== 2. サーバー（バックエンド） =====
+  backend-lint:
+    name: サーバー：静的解析とビルド（Oxlint、型のチェック、ビルド）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: 部品を入れる（Prisma のコードも作る）
+        run: npm ci
+      - name: Lint（Oxlint。警告1つで失敗）
+        run: npm run lint
+      - name: 型のチェック（tsc）
+        run: npm run typecheck
+      - name: ビルド
+        run: npm run build
+
+  backend-test:
+    name: サーバー：単体と窓口のテスト（Vitest、Supertest、MySQL）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      # 手元と同じ compose.yaml で MySQL を立ち上げる（文字コード、照合順序、UTC、シャドウ用の権限も同じになる）。
+      # GitHub Actions のサービスコンテナでは、MySQL の起動オプションを渡せないため
+      - name: MySQL を起動する
+        run: docker compose up -d --wait db
+      - name: 部品を入れる（Prisma のコードも作る）
+        working-directory: backend
+        run: npm ci
+      - name: 単体テスト（カバレッジも測る）
+        working-directory: backend
+        run: npm run test:cov
+      - name: 窓口のテスト（MySQL につなぐ）
+        working-directory: backend
+        run: npm run test:e2e
+      - name: 失敗したときに MySQL のログを出す
+        if: failure()
+        run: docker compose logs db
+      - name: カバレッジの報告を残す
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/coverage/
+          retention-days: 7
+
+  # ===== 3. 画面の通しのテスト（E2E。Playwright） =====
+  e2e:
+    name: E2E（chromium）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 部品を入れる
+        run: npm ci
+      - name: ブラウザを入れる（Chromium）
+        run: npx playwright install --with-deps chromium
+      # 画面は playwright.config.ts の webServer が、本番と同じ作り方（build ＋ preview）で 5173 に出す。
+      # サーバーにつなぐテストは、段階1で足す
+      - name: E2E を流す
+        run: npx playwright test --project=chromium
+      # 成功・失敗にかかわらず毎回残す（7日）。
+      # 見かた：Artifacts から zip をダウンロードして展開し、frontend で npx playwright show-report <展開したフォルダ>/playwright-report
+      - name: テストレポートを残す
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report-chromium
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
