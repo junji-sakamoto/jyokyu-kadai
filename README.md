@@ -51,4 +51,9 @@ docker compose down           # 止める（データは残る）
 
 ## 状態
 
-段階0（ひな形）の途中。MySQL と LocalStack、サーバー（[backend](backend/README.md)）、画面（[frontend](frontend/README.md)）のひな形が動く。
+段階0（ひな形）は終わり、段階1の前にそろえる設計の文書を書いているところ。
+
+- 動くもの：MySQL と LocalStack、サーバー（[backend](backend/README.md)。`/health`）、画面（[frontend](frontend/README.md)。はじめの画面だけ）のひな形、GitHub Actions の5つの点検
+- 書いた文書：要件定義書、機能一覧、技術スタック、データ設計、画面設計、画面の見本（モック）、機能定義書（6つ）
+- これから書く文書：非機能要件、受け入れ条件、テスト設計の方針
+- 次の段階：段階1（新規登録とログイン）
