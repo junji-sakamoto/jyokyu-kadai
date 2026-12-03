@@ -5,8 +5,8 @@
 # - 画面（frontend）：npm run check、npm test、npm run build、npm run e2e
 # - サーバー（backend）：npm run check、npm run build、npm test、npm run test:e2e（MySQL を起動しておく）
 # テストの報告とカバレッジは、実行の画面の「Artifacts」に 7日残る。
-# main はルールセットで守っている（直接プッシュの禁止など）が、「CI が通らないと取り込めない」設定はまだ付けていない。
-# 取り込む前に、すべての仕事が通っていることを目で確かめる
+# main はルールセット「main を保護する」で守っていて、下の5つの仕事がすべて通らないと取り込めない（#14）。
+# 仕事の名前（name:）を変えたり、仕事を足したりしたときは、ルールセットの必須の点検の名前も合わせて直す（CLAUDE.md）
 name: check
 
 on:
