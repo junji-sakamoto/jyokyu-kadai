@@ -21,9 +21,10 @@ npm run dev          # http://localhost:5173 で起動する（変更すると�
 | `npm test` | 単体テスト（Vitest、jsdom、Testing Library） |
 | `npm run test:coverage` | 単体テストと、どこを通ったか（カバレッジ） |
 | `npm run build` | 型のチェックをして、`dist` に組み立てる |
-| `npm run e2e` | ブラウザ（Chromium）で画面を操作して確かめる。本番と同じ作り方の画面を 5173 で出してから流す |
+| `npm run e2e` | ブラウザ（Chromium）で画面を操作し、サーバーとデータベースまで通して確かめる。サーバー（3000）と画面（5173）が動いていればそれを使い、なければ組み立てて起動する（画面は本番と同じ作り方）。MySQL は先に起動しておく |
+| `npm run e2e:all-browsers` | 同じ確かめを、Chromium・Firefox・Edge で流す（受け入れ条件はこの3つで確かめる） |
 
-はじめて `npm run e2e` を流す前に、`npx playwright install chromium` でブラウザを入れる。
+はじめて流す前に、`npx playwright install chromium firefox msedge` でブラウザを入れる。テストのユーザーは毎回ちがう名前で作るので、手元の開発用のデータとはぶつからない（そのぶん、手元のデータベースにテストのユーザーがたまる）。
 
 ## フォルダ
 

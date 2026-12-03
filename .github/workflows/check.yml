@@ -140,9 +140,10 @@ jobs:
 
   # ===== 3. 画面の通しのテスト（E2E。Playwright） =====
   e2e:
+    # この名前は、main のルールセットの「必須の点検」に登録している。変えるときはルールセットも直す（CLAUDE.md）
     name: E2E（chromium）
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
@@ -152,15 +153,35 @@ jobs:
         with:
           node-version: '26'
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: 部品を入れる
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+      # 画面からサーバー・データベースまでを通して確かめる（docs/テスト設計/06_E2E.md。#36）
+      - name: MySQL を起動する
+        working-directory: .
+        run: docker compose up -d --wait db
+      - name: サーバーの部品を入れ、テーブルを作る
+        working-directory: backend
+        run: |
+          npm ci
+          npx prisma migrate deploy
+      - name: JWT の鍵をその場で作る（毎回ちがう値。ログには出さない）
+        run: |
+          secret=$(openssl rand -base64 48)
+          echo "::add-mask::$secret"
+          echo "JWT_SECRET=$secret" >> "$GITHUB_ENV"
+      - name: 画面の部品を入れる
         run: npm ci
       - name: ブラウザを入れる（Chromium）
         run: npx playwright install --with-deps chromium
-      # 画面は playwright.config.ts の webServer が、本番と同じ作り方（build ＋ preview）で 5173 に出す。
-      # サーバーにつなぐテストは、段階1で足す
+      # サーバー（3000）と画面（5173）は、playwright.config.ts の webServer が組み立てて起動する。
+      # 画面は本番と同じ作り方（build ＋ preview）。接続情報は、このワークフローの env（MYSQL_*）と JWT_SECRET
       - name: E2E を流す
         run: npx playwright test --project=chromium
+      - name: 失敗したときに MySQL のログを出す
+        if: failure()
+        working-directory: .
+        run: docker compose logs db
       # 成功・失敗にかかわらず毎回残す（7日）。
       # 見かた：Artifacts から zip をダウンロードして展開し、frontend で npx playwright show-report <展開したフォルダ>/playwright-report
       - name: テストレポートを残す
