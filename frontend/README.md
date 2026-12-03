@@ -9,7 +9,7 @@ npm install
 npm run dev          # http://localhost:5173 で起動する（変更するとすぐ画面に出る）
 ```
 
-`/api` で始まる URL は、サーバー（`http://127.0.0.1:3000`）へ取り次ぐ（`vite.config.ts`）。サーバーの動かし方は [backend/README.md](../backend/README.md)。
+`/api` で始まる URL は、サーバー（`http://127.0.0.1:3000`）へ取り次ぐ（`vite.config.ts`）。ログインなどを使うには、サーバーも起動しておく（スキル `start-servers`）。サーバーが動いていないと、ログイン画面のまま先へ進めない。サーバーの動かし方は [backend/README.md](../backend/README.md)。
 
 エディタ（VS Code、Cursor）には、`.vscode/extensions.json` に書いた拡張機能（Vue の公式、Vitest、Playwright）を入れる。
 
@@ -29,10 +29,14 @@ npm run dev          # http://localhost:5173 で起動する（変更すると�
 
 | 場所 | 中身 |
 | --- | --- |
-| `src/main.ts` | 起動の入り口。Pinia と Vue Router を組み込む |
-| `src/App.vue` | すべての画面に共通する枠（見出し） |
-| `src/router/` | 画面と URL の対応 |
-| `src/views/` | 画面（URL ごとに1つ） |
-| `src/assets/main.css` | 全体の見た目（色の変数、ダークモード） |
-| `src/__tests__/` | 単体テスト |
+| `src/main.ts` | 起動の入り口。Pinia と Vue Router を組み込み、ログインの期限切れのときの動き（ログイン画面へ）を決める |
+| `src/App.vue` | すべての画面に共通する枠（見出しはログイン中だけ。🏠 とログアウト）とお知らせ |
+| `src/router/` | 画面と URL の対応と、ログインしていない人を止めるガード |
+| `src/views/` | 画面（URL ごとに1つ。ログイン、新規登録、タイムライン） |
+| `src/components/` | いくつもの画面で使う部品（入力欄、お知らせ） |
+| `src/api/` | サーバーとの通信（ここ以外で fetch を書かない）。期限切れのトークンを1回だけ出し直して送り直す |
+| `src/stores/` | いくつもの画面で使うデータ（Pinia）：ログイン中のユーザー、お知らせ |
+| `src/validation/`、`src/utils/` | 入力のチェック（画面設計 13章）、文字数の数え方、ログイン後の戻り先の確かめ |
+| `src/assets/main.css` | 全体の見た目（色の変数、ダークモード、ボタン・入力欄） |
+| `src/**/__tests__/` | 単体テスト（観点表は docs/テスト設計/04・05） |
 | `e2e/` | ブラウザでのテスト |

@@ -1,16 +1,47 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocationRaw, type RouteRecordRaw } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import HomeView from '@/views/HomeView.vue'
+import LoginView from '@/views/LoginView.vue'
+import SignupView from '@/views/SignupView.vue'
 
-// 画面と URL の対応。画面は段階ごとに足す
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** ログインしていない人だけが使う画面（ログイン、新規登録） */
+    guestOnly?: boolean
+  }
+}
+
+// 画面と URL の対応（docs/画面設計.md 1章）。画面は段階ごとに足す
+export const routes: RouteRecordRaw[] = [
+  { path: '/', name: 'home', component: HomeView },
+  { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
+  { path: '/signup', name: 'signup', component: SignupView, meta: { guestOnly: true } },
+]
+
+/**
+ * ログインしていない人を止める（docs/機能定義書/01_新規登録とログイン.md 4.5）。
+ * - ログインしていなければ、ログイン画面へ移し、開こうとしていた画面を覚える
+ * - ログイン中にログイン・新規登録画面を開いたら、タイムラインへ
+ */
+export async function authGuard(to: {
+  fullPath: string
+  meta: { guestOnly?: boolean }
+}): Promise<RouteLocationRaw | true> {
+  const auth = useAuthStore()
+  try {
+    await auth.ensureLoaded()
+  } catch {
+    // サーバーのエラーで分からないときは、ログインしていないものとして進める
+  }
+  if (to.meta.guestOnly) return auth.user ? { name: 'home' } : true
+  if (auth.user) return true
+  return to.fullPath === '/' ? { name: 'login' } : { name: 'login', query: { redirect: to.fullPath } }
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [
-    {
-      path: '/',
-      name: 'home',
-      component: HomeView,
-    },
-  ],
+  routes,
 })
+router.beforeEach(authGuard)
 
 export default router

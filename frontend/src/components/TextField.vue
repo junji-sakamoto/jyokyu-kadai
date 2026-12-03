@@ -1,0 +1,42 @@
+<script setup lang="ts">
+import { computed, useTemplateRef } from 'vue'
+
+/**
+ * ラベル・入力欄・そのすぐ下のエラーをまとめた部品（docs/画面設計.md 13章）。
+ * エラーは入力欄と結び付け（aria-invalid、aria-describedby）、読み上げソフトにも伝わるようにする（非機能要件 5章）。
+ */
+const props = defineProps<{
+  id: string
+  label: string
+  type?: 'text' | 'email' | 'password'
+  autocomplete?: string
+  error?: string
+}>()
+const model = defineModel<string>({ required: true })
+
+const input = useTemplateRef<HTMLInputElement>('input')
+const errorId = computed(() => `${props.id}-error`)
+
+/** 親から、この欄を選んだ状態にする（最初のエラーの欄へ移すときなど） */
+function focus(): void {
+  input.value?.focus()
+}
+defineExpose({ focus })
+</script>
+
+<template>
+  <div class="field">
+    <label :for="id">{{ label }}</label>
+    <input
+      :id="id"
+      ref="input"
+      v-model="model"
+      class="input"
+      :type="type ?? 'text'"
+      :autocomplete="autocomplete"
+      :aria-invalid="error ? 'true' : undefined"
+      :aria-describedby="error ? errorId : undefined"
+    />
+    <p v-if="error" :id="errorId" class="field-error">{{ error }}</p>
+  </div>
+</template>
