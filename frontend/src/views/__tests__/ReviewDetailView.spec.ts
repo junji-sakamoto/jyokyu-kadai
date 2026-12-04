@@ -1,4 +1,4 @@
-// S-4 レビュー詳細と「← 戻る」（docs/テスト設計/05_画面の部品.md RD-01〜07。docs/画面設計.md 4・7・8章）
+// S-4 レビュー詳細と「← 戻る」（docs/テスト設計/05_画面の部品.md RD-01〜08。docs/画面設計.md 4・7・8章）
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
@@ -127,5 +127,30 @@ describe('ReviewDetailView（レビュー詳細）', () => {
     await waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/'))
     expect(reviewsApi.deleteReview).toHaveBeenCalledWith('7')
     expect(useToastStore().message).toBe('レビューを削除しました')
+  })
+
+  it('RD-08 別のレビューへ続けて移ったら、前のレビューの遅れた返事では画面を書きかえない（#57）', async () => {
+    let finishOld: (r: Review) => void = () => {}
+    let failOld: (e: unknown) => void = () => {}
+    vi.mocked(reviewsApi.fetchReview)
+      .mockReturnValueOnce(new Promise((resolve) => (finishOld = resolve)))
+      .mockResolvedValueOnce(review({ id: '8', bookTitle: '新しいレビュー' }))
+      .mockReturnValueOnce(new Promise((_, reject) => (failOld = reject)))
+      .mockResolvedValueOnce(review({ id: '8', bookTitle: '新しいレビュー' }))
+    const { router } = await setup(['/reviews/7'])
+    await router.push('/reviews/8')
+    expect(await screen.findByRole('heading', { name: '『新しいレビュー』' })).toBeInTheDocument()
+    finishOld(review())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.getByRole('heading', { name: '『新しいレビュー』' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '『星の王子さま』' })).not.toBeInTheDocument()
+
+    // 読めなかった返事が遅れて届いても、同じく書きかえない
+    await router.push('/reviews/7')
+    await router.push('/reviews/8')
+    await screen.findByRole('heading', { name: '『新しいレビュー』' })
+    failOld(new ApiError({ status: 404, code: 'NOT_FOUND', detail: '見つかりません' }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.getByRole('heading', { name: '『新しいレビュー』' })).toBeInTheDocument()
   })
 })

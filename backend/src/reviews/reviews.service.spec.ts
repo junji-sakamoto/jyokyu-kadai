@@ -1,5 +1,5 @@
 /**
- * ReviewsService の単体テスト（docs/テスト設計/02_サービス.md RS-01〜17）。
+ * ReviewsService の単体テスト（docs/テスト設計/02_サービス.md RS-01〜18）。
  * リポジトリをまね（vi.fn()）にして、分かれ道をすべて通す。
  */
 import { AppException } from '../common/errors/app.exception.js';
@@ -50,6 +50,7 @@ describe('ReviewsService', () => {
     findById: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
+    changeStatusFrom: ReturnType<typeof vi.fn>;
     deleteOwn: ReturnType<typeof vi.fn>;
   };
   let service: ReviewsService;
@@ -62,6 +63,7 @@ describe('ReviewsService', () => {
       findById: vi.fn(),
       create: vi.fn().mockResolvedValue(review()),
       update: vi.fn().mockResolvedValue(review()),
+      changeStatusFrom: vi.fn().mockResolvedValue(review()),
       deleteOwn: vi.fn().mockResolvedValue(true),
     };
     service = new ReviewsService(repo as unknown as ReviewsRepository);
@@ -173,26 +175,33 @@ describe('ReviewsService', () => {
     it('RS-12 読書中から読了にすると、読了の日時と edited_at を今にする', async () => {
       repo.findById.mockResolvedValue(review());
       await service.changeStatus(1n, 10n, 'FINISHED');
-      expect(repo.update).toHaveBeenCalledWith(10n, { status: 'FINISHED', finishedAt: NOW, editedAt: NOW });
+      // 今のステータス（読書中）のときだけ変えるよう、リポジトリに伝える
+      expect(repo.changeStatusFrom).toHaveBeenCalledWith(10n, 'READING', { status: 'FINISHED', finishedAt: NOW, editedAt: NOW });
     });
 
     it('RS-13 読了から読書中に戻すと、読了の日時を空にする', async () => {
       repo.findById.mockResolvedValue(review({ status: 'FINISHED', finishedAt: FINISHED_BEFORE }));
       await service.changeStatus(1n, 10n, 'READING');
-      expect(repo.update).toHaveBeenCalledWith(10n, { status: 'READING', finishedAt: null, editedAt: NOW });
+      expect(repo.changeStatusFrom).toHaveBeenCalledWith(10n, 'FINISHED', { status: 'READING', finishedAt: null, editedAt: NOW });
     });
 
     it('RS-14 今と同じステータスなら、何も変えずに今のレビューを返す', async () => {
       const current = review({ status: 'FINISHED', finishedAt: FINISHED_BEFORE });
       repo.findById.mockResolvedValue(current);
       expect(await service.changeStatus(1n, 10n, 'FINISHED')).toBe(current);
-      expect(repo.update).not.toHaveBeenCalled();
+      expect(repo.changeStatusFrom).not.toHaveBeenCalled();
     });
 
     it('RS-15 他人のレビューは NOT_FOUND', async () => {
       repo.findById.mockResolvedValue(review({ userId: 2n }));
       expect(await codeOf(service.changeStatus(1n, 10n, 'FINISHED'))).toBe('NOT_FOUND');
-      expect(repo.update).not.toHaveBeenCalled();
+      expect(repo.changeStatusFrom).not.toHaveBeenCalled();
+    });
+
+    it('RS-18 確かめたあとで消されていたら NOT_FOUND（#57）', async () => {
+      repo.findById.mockResolvedValue(review());
+      repo.changeStatusFrom.mockResolvedValue(null);
+      expect(await codeOf(service.changeStatus(1n, 10n, 'FINISHED'))).toBe('NOT_FOUND');
     });
   });
 

@@ -1,5 +1,5 @@
 /**
- * 読書レビューとタイムラインの窓口テスト（docs/テスト設計/03_窓口.md AR-01〜20）。
+ * 読書レビューとタイムラインの窓口テスト（docs/テスト設計/03_窓口.md AR-01〜21）。
  * 根拠：docs/機能定義書/02_読書レビューとタイムライン.md、docs/画面設計.md 13章
  */
 import { INestApplication } from '@nestjs/common';
@@ -228,6 +228,14 @@ describe('読書レビューとタイムライン (e2e)', () => {
       expect([again.finishedAt, again.editedAt]).toEqual([finished.finishedAt, finished.editedAt]);
       const reading = (await as(alice).patch(id, 'READING').expect(200)).body;
       expect([reading.status, reading.finishedAt]).toEqual(['READING', null]);
+    });
+
+    it('AR-21 読了にする頼みが同時に2回届いても、読了の日時は1つにそろう（#57）', async () => {
+      const id = (await as(alice).post(valid).expect(201)).body.id as string;
+      const [a, b] = await Promise.all([as(alice).patch(id, 'FINISHED'), as(alice).patch(id, 'FINISHED')]);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      const now = (await as(alice).get(`/api/reviews/${id}`).expect(200)).body;
+      expect([a.body.finishedAt, b.body.finishedAt]).toEqual([now.finishedAt, now.finishedAt]);
     });
 
     it('AR-17 知らないステータスは 400', async () => {
