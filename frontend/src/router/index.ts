@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteLocationRaw, type RouteRecord
 import { useAuthStore } from '@/stores/auth'
 import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
+import ReviewDetailView from '@/views/ReviewDetailView.vue'
 import SignupView from '@/views/SignupView.vue'
 
 declare module 'vue-router' {
@@ -13,7 +14,10 @@ declare module 'vue-router' {
 
 // 画面と URL の対応（docs/画面設計.md 1章）。画面は段階ごとに足す
 export const routes: RouteRecordRaw[] = [
+  // S-3 タイムライン
   { path: '/', name: 'home', component: HomeView },
+  // S-4 レビュー詳細
+  { path: '/reviews/:id', name: 'review', component: ReviewDetailView, props: true },
   { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/signup', name: 'signup', component: SignupView, meta: { guestOnly: true } },
 ]
