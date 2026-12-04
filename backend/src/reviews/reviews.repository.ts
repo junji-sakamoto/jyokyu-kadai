@@ -31,6 +31,8 @@ export interface ReviewContent {
   status: ReadingStatus;
   body: string;
   finishedAt: Date | null;
+  /** 写真の S3 キー（機能定義書 05）。修正で undefined なら、今の写真のまま */
+  imageKey?: string | null;
 }
 
 /**

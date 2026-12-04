@@ -1,8 +1,9 @@
 /**
- * ReviewsService の単体テスト（docs/テスト設計/02_サービス.md RS-01〜18）。
- * リポジトリをまね（vi.fn()）にして、分かれ道をすべて通す。
+ * ReviewsService の単体テスト（docs/テスト設計/02_サービス.md RS-01〜27）。
+ * リポジトリと写真の処理（PhotosService）をまね（vi.fn()）にして、分かれ道をすべて通す。
  */
 import { AppException } from '../common/errors/app.exception.js';
+import type { PhotosService } from '../photos/photos.service.js';
 import type { ReviewInputDto } from './dto/review-input.dto.js';
 import { decodeCursor, encodeCursor } from './review-cursor.js';
 import type { ReviewsRepository, ReviewWithUser } from './reviews.repository.js';
@@ -38,6 +39,11 @@ const input = (over: Partial<ReviewInputDto> = {}): ReviewInputDto => ({
   ...over,
 });
 
+/** 送られてきた写真（中身はまねなので何でもよい） */
+const PHOTO = new Uint8Array([0xff, 0xd8, 0xff]);
+const NEW_KEY = 'reviews/2026/12/new.jpg';
+const OLD_KEY = 'reviews/2026/11/old.jpg';
+
 /** 見ている人（タイムラインと詳細） */
 const VIEWER = 2n;
 
@@ -57,6 +63,7 @@ describe('ReviewsService', () => {
     changeStatusFrom: ReturnType<typeof vi.fn>;
     deleteOwn: ReturnType<typeof vi.fn>;
   };
+  let photos: { save: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
   let service: ReviewsService;
 
   beforeEach(() => {
@@ -71,7 +78,8 @@ describe('ReviewsService', () => {
       changeStatusFrom: vi.fn().mockResolvedValue(review()),
       deleteOwn: vi.fn().mockResolvedValue(true),
     };
-    service = new ReviewsService(repo as unknown as ReviewsRepository);
+    photos = { save: vi.fn().mockResolvedValue(NEW_KEY), remove: vi.fn().mockResolvedValue(undefined) };
+    service = new ReviewsService(repo as unknown as ReviewsRepository, photos as unknown as PhotosService);
   });
 
   afterEach(() => {
@@ -136,14 +144,44 @@ describe('ReviewsService', () => {
       await service.create(1n, input({ author: undefined }));
       expect(repo.create).toHaveBeenCalledWith(
         1n,
-        { bookTitle: '星の王子さま', author: null, rating: 4, status: 'READING', body: '感想', finishedAt: null },
+        { bookTitle: '星の王子さま', author: null, rating: 4, status: 'READING', body: '感想', finishedAt: null, imageKey: null },
         NOW,
       );
+      expect(photos.save).not.toHaveBeenCalled();
     });
 
     it('RS-08 読了で投稿すると、読了の日時を投稿した日時と同じにする', async () => {
       await service.create(1n, input({ status: 'FINISHED' }));
       expect(repo.create).toHaveBeenCalledWith(1n, expect.objectContaining({ status: 'FINISHED', finishedAt: NOW }), NOW);
+    });
+
+    it('RS-19 写真があれば、先に S3 に保存し、そのキーでレビューを作る', async () => {
+      await service.create(1n, input(), PHOTO);
+      expect(photos.save).toHaveBeenCalledWith(PHOTO, NOW);
+      expect(repo.create).toHaveBeenCalledWith(1n, expect.objectContaining({ imageKey: NEW_KEY }), NOW);
+      expect(photos.save.mock.invocationCallOrder[0]).toBeLessThan(repo.create.mock.invocationCallOrder[0] ?? 0);
+    });
+
+    it('RS-20 レビューを保存できなければ、置いた写真を消してから、同じエラーを投げる', async () => {
+      const failure = new Error('DB が落ちた');
+      repo.create.mockRejectedValue(failure);
+      await expect(service.create(1n, input(), PHOTO)).rejects.toBe(failure);
+      expect(photos.remove).toHaveBeenCalledWith(NEW_KEY);
+      // 写真がなければ、消すものはない
+      photos.remove.mockClear();
+      await expect(service.create(1n, input())).rejects.toBe(failure);
+      expect(photos.remove).not.toHaveBeenCalled();
+    });
+
+    it('RS-21 写真を保存できなければ、レビューを作らない', async () => {
+      photos.save.mockRejectedValue(new AppException('SERVICE_UNAVAILABLE'));
+      expect(await codeOf(service.create(1n, input(), PHOTO))).toBe('SERVICE_UNAVAILABLE');
+      expect(repo.create).not.toHaveBeenCalled();
+    });
+
+    it('RS-22 投稿で removePhoto を送ると BAD_REQUEST', async () => {
+      expect(await codeOf(service.create(1n, input({ removePhoto: true })))).toBe('BAD_REQUEST');
+      expect(repo.create).not.toHaveBeenCalled();
     });
   });
 
@@ -159,7 +197,11 @@ describe('ReviewsService', () => {
         body: '感想',
         finishedAt: null,
         editedAt: NOW,
+        imageKey: undefined,
       });
+      // 写真を変えないときは、S3 に触らない
+      expect(photos.save).not.toHaveBeenCalled();
+      expect(photos.remove).not.toHaveBeenCalled();
     });
 
     it('RS-10 他人のレビュー、ないレビューは NOT_FOUND で、何も変えない', async () => {
@@ -174,6 +216,41 @@ describe('ReviewsService', () => {
       repo.findById.mockResolvedValue(review());
       repo.update.mockResolvedValue(null);
       expect(await codeOf(service.update(1n, 10n, input()))).toBe('NOT_FOUND');
+    });
+
+    it('RS-23 写真を差しかえると、新しいキーにしてから古い写真を消す。古い写真がなければ消さない', async () => {
+      repo.findById.mockResolvedValue(review({ imageKey: OLD_KEY }));
+      await service.update(1n, 10n, input(), PHOTO);
+      expect(repo.update).toHaveBeenCalledWith(10n, expect.objectContaining({ imageKey: NEW_KEY }));
+      expect(photos.remove).toHaveBeenCalledWith(OLD_KEY);
+      expect(repo.update.mock.invocationCallOrder[0]).toBeLessThan(photos.remove.mock.invocationCallOrder[0] ?? 0);
+
+      photos.remove.mockClear();
+      repo.findById.mockResolvedValue(review());
+      await service.update(1n, 10n, input(), PHOTO);
+      expect(photos.remove).not.toHaveBeenCalled();
+    });
+
+    it('RS-24 写真を外すと、キーを空にしてから古い写真を消す', async () => {
+      repo.findById.mockResolvedValue(review({ imageKey: OLD_KEY }));
+      await service.update(1n, 10n, input({ removePhoto: true }));
+      expect(photos.save).not.toHaveBeenCalled();
+      expect(repo.update).toHaveBeenCalledWith(10n, expect.objectContaining({ imageKey: null }));
+      expect(photos.remove).toHaveBeenCalledWith(OLD_KEY);
+    });
+
+    it('RS-25 差しかえで直せなかったら（確かめたあとで消された）、新しい写真を消し、古い写真は残す', async () => {
+      repo.findById.mockResolvedValue(review({ imageKey: OLD_KEY }));
+      repo.update.mockResolvedValue(null);
+      expect(await codeOf(service.update(1n, 10n, input(), PHOTO))).toBe('NOT_FOUND');
+      expect(photos.remove).toHaveBeenCalledTimes(1);
+      expect(photos.remove).toHaveBeenCalledWith(NEW_KEY);
+    });
+
+    it('RS-26 写真と removePhoto を両方送ると BAD_REQUEST で、何も変えない', async () => {
+      expect(await codeOf(service.update(1n, 10n, input({ removePhoto: true }), PHOTO))).toBe('BAD_REQUEST');
+      expect(repo.findById).not.toHaveBeenCalled();
+      expect(photos.save).not.toHaveBeenCalled();
     });
   });
 
@@ -223,11 +300,29 @@ describe('ReviewsService', () => {
   });
 
   describe('削除', () => {
-    it('RS-17 自分のレビューは、書いた人を条件にして消す。消せなければ NOT_FOUND', async () => {
+    it('RS-17 自分のレビューは、書いた人を条件にして消す。他人のもの・ないもの・消せなかったものは NOT_FOUND', async () => {
+      repo.findById.mockResolvedValue(review());
       await service.delete(1n, 10n);
       expect(repo.deleteOwn).toHaveBeenCalledWith(10n, 1n);
+      expect(photos.remove).not.toHaveBeenCalled();
       repo.deleteOwn.mockResolvedValue(false);
       expect(await codeOf(service.delete(1n, 10n))).toBe('NOT_FOUND');
+      repo.findById.mockResolvedValue(review({ userId: 2n }));
+      expect(await codeOf(service.delete(1n, 10n))).toBe('NOT_FOUND');
+      repo.findById.mockResolvedValue(null);
+      expect(await codeOf(service.delete(1n, 10n))).toBe('NOT_FOUND');
+      expect(repo.deleteOwn).toHaveBeenCalledTimes(2);
+    });
+
+    it('RS-27 写真のあるレビューは、データベースから消したあとで写真を消す。消せなかったときは写真を消さない', async () => {
+      repo.findById.mockResolvedValue(review({ imageKey: OLD_KEY }));
+      await service.delete(1n, 10n);
+      expect(photos.remove).toHaveBeenCalledWith(OLD_KEY);
+      expect(repo.deleteOwn.mock.invocationCallOrder[0]).toBeLessThan(photos.remove.mock.invocationCallOrder[0] ?? 0);
+      photos.remove.mockClear();
+      repo.deleteOwn.mockResolvedValue(false);
+      expect(await codeOf(service.delete(1n, 10n))).toBe('NOT_FOUND');
+      expect(photos.remove).not.toHaveBeenCalled();
     });
   });
 });
