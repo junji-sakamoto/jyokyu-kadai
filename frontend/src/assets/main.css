@@ -362,6 +362,25 @@ a.book-title:hover {
   background: var(--color-surface);
 }
 
+/* 「参考になった」：付けていなければ枠だけ、付けていれば塗りつぶす（画面設計 7章。#61） */
+button.action {
+  background: none;
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  font: inherit;
+}
+
+button.action.on {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+/* 返事を待っているあいだ（押しても送らない） */
+button.action[aria-disabled='true'] {
+  cursor: progress;
+}
+
 .action-static {
   color: var(--color-muted);
   padding: 2px 8px;

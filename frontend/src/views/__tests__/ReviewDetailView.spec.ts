@@ -1,10 +1,11 @@
-// S-4 レビュー詳細と「← 戻る」（docs/テスト設計/05_画面の部品.md RD-01〜08。docs/画面設計.md 4・7・8章）
+// S-4 レビュー詳細と「← 戻る」（docs/テスト設計/05_画面の部品.md RD-01〜09。docs/画面設計.md 4・7・8章）
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
+import * as helpfulsApi from '@/api/helpfuls'
 import * as reviewsApi from '@/api/reviews'
 import type { Review } from '@/api/reviews'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -13,6 +14,7 @@ import { useToastStore } from '@/stores/toast'
 import ReviewDetailView from '../ReviewDetailView.vue'
 
 vi.mock('@/api/reviews')
+vi.mock('@/api/helpfuls')
 
 const review = (over: Partial<Review> = {}): Review => ({
   id: '7',
@@ -152,5 +154,18 @@ describe('ReviewDetailView（レビュー詳細）', () => {
     failOld(new ApiError({ status: 404, code: 'NOT_FOUND', detail: '見つかりません' }))
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(screen.getByRole('heading', { name: '『新しいレビュー』' })).toBeInTheDocument()
+  })
+
+  it('RD-09 ほかの人のレビューに参考になったを付けると数が変わる。消されていたら「このレビューは見つかりません」（#61）', async () => {
+    vi.mocked(reviewsApi.fetchReview).mockResolvedValue(review({ user: { id: '2', username: 'sato', displayName: '佐藤' }, helpfulCount: 2 }))
+    vi.mocked(helpfulsApi.markHelpful).mockResolvedValue({ helpfulCount: 3, helpfulByMe: true })
+    vi.mocked(helpfulsApi.unmarkHelpful).mockRejectedValue(new ApiError({ status: 404, code: 'NOT_FOUND', detail: '見つかりません' }))
+    const { user } = await setup(['/reviews/7'])
+    await user.click(await screen.findByRole('button', { name: '参考になった 2件' }))
+    expect(await screen.findByRole('button', { name: '参考になったを取り消す 3件' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '参考になったを取り消す 3件' }))
+    expect(await screen.findByRole('heading', { name: 'このレビューは見つかりません' })).toBeInTheDocument()
+    expect(useToastStore().message).toBe('このレビューは削除されました')
   })
 })

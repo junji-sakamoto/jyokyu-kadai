@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
+import type { HelpfulState } from '@/api/helpfuls'
 import type { Review } from '@/api/reviews'
+import HelpfulButton from '@/components/HelpfulButton.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatDate, formatDateTime, formatFullDate, formatRelative } from '@/utils/datetime'
 
@@ -9,8 +11,10 @@ import { formatDate, formatDateTime, formatFullDate, formatRelative } from '@/ut
  * レビューの表示（S-3、S-4、S-5 で共通。docs/画面設計.md 7章）。
  * detail：S-4 の形（書籍名は見出し、日時は正確な形、感想は全文）
  *
- * 後の段階で足すもの：写真（段階4）、「参考になった」のボタン（段階3。今は数だけ）、
- * 書いた人を押して S-5 を開く（段階5）
+ * 後の段階で足すもの：写真（段階4）、書いた人を押して S-5 を開く（段階5）
+ *
+ * 「参考になった」はほかの人のレビューだけボタンにし、自分のレビューは数だけを出す（機能定義書 03 2章。#61）。
+ * 付けた・取り消したあとの数と、レビューが消されていたことを親に知らせる
  *
  * 自分のレビューにだけ「読了にする／読書中に戻す」「編集」「削除」を出し、押したことを親に知らせる（#49）。
  * busy：送っているあいだは、そのボタンを押せなくする
@@ -19,7 +23,13 @@ const props = withDefaults(defineProps<{ review: Review; detail?: boolean; busy?
   detail: false,
   busy: false,
 })
-const emit = defineEmits<{ 'toggle-status': [review: Review]; edit: [review: Review]; remove: [review: Review] }>()
+const emit = defineEmits<{
+  'toggle-status': [review: Review]
+  edit: [review: Review]
+  remove: [review: Review]
+  'helpful-change': [review: Review, state: HelpfulState]
+  gone: [review: Review]
+}>()
 
 const auth = useAuthStore()
 /** 画面で隠すだけ。直す・消すをしてよいかは、サーバーが必ず確かめる（機能定義書 02 4.9） */
@@ -92,8 +102,17 @@ onBeforeUnmount(() => observer?.disconnect())
     <RouterLink v-if="!detail && clamped" :to="detailLink" class="read-more">…… 続きを読む</RouterLink>
 
     <div class="review-actions">
-      <!-- 「参考になった」を押せるようにするのは段階3。それまでは数だけを出す -->
-      <span class="action-static"><span aria-hidden="true">👍</span> 参考になった {{ review.helpfulCount }}</span>
+      <span v-if="isMine" class="action-static" title="自分のレビューには付けられません">
+        <span aria-hidden="true">👍</span> 参考になった {{ review.helpfulCount }}
+      </span>
+      <HelpfulButton
+        v-else
+        :review-id="review.id"
+        :count="review.helpfulCount"
+        :by-me="review.helpfulByMe"
+        @update="(state) => emit('helpful-change', review, state)"
+        @gone="emit('gone', review)"
+      />
       <span v-if="detail" class="action-static" :aria-label="`返信 ${review.replyCount}件`">
         <span aria-hidden="true">💬</span> {{ review.replyCount }}
       </span>
