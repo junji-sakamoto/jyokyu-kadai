@@ -11,6 +11,8 @@ const props = defineProps<{
   type?: 'text' | 'email' | 'password'
   autocomplete?: string
   error?: string
+  /** ラベルの横に「必須」と出す（S-9。#49） */
+  required?: boolean
 }>()
 const model = defineModel<string>({ required: true })
 
@@ -26,7 +28,7 @@ defineExpose({ focus })
 
 <template>
   <div class="field">
-    <label :for="id">{{ label }}</label>
+    <label :for="id">{{ label }}<span v-if="required" class="required">必須</span></label>
     <input
       :id="id"
       ref="input"

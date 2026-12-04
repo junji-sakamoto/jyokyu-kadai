@@ -1,8 +1,11 @@
-// レビューの表示（docs/テスト設計/05_画面の部品.md RI-01〜09。docs/画面設計.md 7章）
+// レビューの表示（docs/テスト設計/05_画面の部品.md RI-01〜11。docs/画面設計.md 7章）
 import { render, screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { Review } from '@/api/reviews'
+import { useAuthStore } from '@/stores/auth'
 import ReviewItem from '../ReviewItem.vue'
 
 const NOW = new Date('2026-12-04T03:00:00.000Z')
@@ -25,7 +28,11 @@ const review = (over: Partial<Review> = {}): Review => ({
   ...over,
 })
 
-async function setup(props: { review: Review; detail?: boolean }) {
+/** me：ログインしている人の id（なしならログインしていない人として描く） */
+async function setup(props: { review: Review; detail?: boolean; busy?: boolean }, me: string | null = null) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  if (me) useAuthStore().user = { id: me, username: 'me', displayName: '私' }
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -35,7 +42,7 @@ async function setup(props: { review: Review; detail?: boolean }) {
   })
   await router.push('/')
   await router.isReady()
-  return render(ReviewItem, { props, global: { plugins: [router] } })
+  return render(ReviewItem, { props, global: { plugins: [pinia, router] } })
 }
 
 describe('ReviewItem', () => {
@@ -115,5 +122,29 @@ describe('ReviewItem', () => {
     expect(screen.getByRole('img', { name: '星1つ（5段階）' })).toHaveTextContent('★☆☆☆☆')
     await setup({ review: review({ id: '9', rating: 5 }) })
     expect(screen.getByRole('img', { name: '星5つ（5段階）' })).toHaveTextContent('★★★★★')
+  })
+
+  it('RI-10 自分のレビューにだけ「読了にする」「編集」「削除」（赤い文字）を出す。ほかの人のレビューには出さない', async () => {
+    await setup({ review: review() }, '1')
+    expect(screen.getByRole('button', { name: '読了にする' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '編集' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '削除' })).toHaveClass('text-danger')
+    await setup({ review: review({ id: '8', user: { id: '2', username: 'sato', displayName: '佐藤' } }) }, '1')
+    expect(screen.getAllByRole('button', { name: '編集' })).toHaveLength(1)
+  })
+
+  it('RI-11 読了のレビューは「読書中に戻す」。押したことを親に知らせ、送っているあいだは押せない', async () => {
+    const target = review({ status: 'FINISHED', finishedAt: '2026-12-01T05:00:00.000Z' })
+    const { emitted } = await setup({ review: target }, '1')
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: '読書中に戻す' }))
+    await u.click(screen.getByRole('button', { name: '編集' }))
+    await u.click(screen.getByRole('button', { name: '削除' }))
+    expect(emitted()['toggle-status']).toEqual([[target]])
+    expect(emitted().edit).toEqual([[target]])
+    expect(emitted().remove).toEqual([[target]])
+
+    await setup({ review: review({ id: '8' }), busy: true }, '1')
+    expect(screen.getByRole('button', { name: '読了にする' })).toBeDisabled()
   })
 })

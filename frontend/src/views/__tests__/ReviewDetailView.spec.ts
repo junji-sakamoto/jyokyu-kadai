@@ -1,11 +1,15 @@
-// S-4 レビュー詳細と「← 戻る」（docs/テスト設計/05_画面の部品.md RD-01〜05。docs/画面設計.md 4・8章）
-import { render, screen } from '@testing-library/vue'
+// S-4 レビュー詳細と「← 戻る」（docs/テスト設計/05_画面の部品.md RD-01〜07。docs/画面設計.md 4・7・8章）
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import * as reviewsApi from '@/api/reviews'
 import type { Review } from '@/api/reviews'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 import ReviewDetailView from '../ReviewDetailView.vue'
 
 vi.mock('@/api/reviews')
@@ -29,6 +33,9 @@ const review = (over: Partial<Review> = {}): Review => ({
 })
 
 async function setup(start: string[]) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useAuthStore().user = { id: '1', username: 'yamada', displayName: '山田' }
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -39,7 +46,8 @@ async function setup(start: string[]) {
   })
   for (const path of start) await router.push(path)
   await router.isReady()
-  render({ template: '<RouterView />' }, { global: { plugins: [router] } })
+  render({ template: '<RouterView />' }, { global: { plugins: [pinia, router] } })
+  render(ConfirmDialog, { global: { plugins: [pinia] } })
   return { router, user: userEvent.setup() }
 }
 
@@ -92,5 +100,32 @@ describe('ReviewDetailView（レビュー詳細）', () => {
     window.history.replaceState(null, '')
     await user.click(screen.getByRole('button', { name: '← 戻る' }))
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/'))
+  })
+
+  it('RD-06 自分のレビューなら、編集・ステータスの変更で、その場で書きかえる', async () => {
+    vi.mocked(reviewsApi.fetchReview).mockResolvedValue(review())
+    vi.mocked(reviewsApi.changeStatus).mockResolvedValue(review({ status: 'FINISHED', finishedAt: '2026-12-03T05:05:00.000Z' }))
+    vi.mocked(reviewsApi.updateReview).mockResolvedValue(review({ status: 'FINISHED', body: '書き直した' }))
+    const { user } = await setup(['/reviews/7'])
+    await screen.findByRole('heading', { name: '『星の王子さま』' })
+    await user.click(screen.getByRole('button', { name: '読了にする' }))
+    expect(await screen.findByText('読了 2026年12月3日')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '編集' }))
+    expect(screen.getByRole('radio', { name: '読了' })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('書き直した')).toBeInTheDocument()
+  })
+
+  it('RD-07 消したら、タイムラインへ移って知らせる', async () => {
+    vi.mocked(reviewsApi.fetchReview).mockResolvedValue(review())
+    vi.mocked(reviewsApi.deleteReview).mockResolvedValue(undefined)
+    const { router, user } = await setup(['/reviews/7'])
+    await screen.findByRole('heading', { name: '『星の王子さま』' })
+    await user.click(screen.getByRole('button', { name: '削除' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '削除する' }))
+    await waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/'))
+    expect(reviewsApi.deleteReview).toHaveBeenCalledWith('7')
+    expect(useToastStore().message).toBe('レビューを削除しました')
   })
 })

@@ -1,4 +1,4 @@
-// 通信（docs/テスト設計/04_画面のロジック.md AP-01〜11。根拠：機能定義書 01 4.3、7.1）
+// 通信（docs/テスト設計/04_画面のロジック.md AP-01〜12。根拠：機能定義書 01 4.3、7.1）
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { ApiError, apiRequest, setSessionExpiredHandler } from '../client'
 
@@ -135,6 +135,24 @@ describe('apiRequest', () => {
     fetchMock.mockResolvedValue(problem(401, code))
     await expect(apiRequest('GET', '/auth/me')).rejects.toMatchObject({ code })
     expect(calls('/api/auth/refresh')).toBe(0)
+  })
+
+  it('AP-12 FormData は JSON にせず、そのまま送る。Content-Type はブラウザに任せる（区切りの文字を入れるため）', async () => {
+    fetchMock.mockResolvedValue(json(201, { id: '1' }))
+    const form = new FormData()
+    form.append('bookTitle', '本')
+    await apiRequest('POST', '/reviews', form)
+    expect(fetchMock).toHaveBeenCalledWith('/api/reviews', { method: 'POST', credentials: 'same-origin', headers: {}, body: form })
+  })
+
+  it('AP-12 FormData でも、期限切れなら出し直して同じものを送り直す', async () => {
+    fetchMock
+      .mockResolvedValueOnce(problem(401, 'TOKEN_INVALID'))
+      .mockResolvedValueOnce(empty(204))
+      .mockResolvedValueOnce(json(201, { id: '1' }))
+    const form = new FormData()
+    await expect(apiRequest('POST', '/reviews', form)).resolves.toEqual({ id: '1' })
+    expect(fetchMock.mock.calls[2]?.[1]?.body).toBe(form)
   })
 
   it.each(['/auth/login', '/auth/register', '/auth/refresh'])('AP-11 %s 自身では出し直さない', async (path) => {

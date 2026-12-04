@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import AppToast from '@/components/AppToast.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 
@@ -37,6 +38,7 @@ async function logout(): Promise<void> {
   <main class="app-main">
     <RouterView />
   </main>
+  <ConfirmDialog />
   <AppToast />
 </template>
 

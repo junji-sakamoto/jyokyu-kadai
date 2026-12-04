@@ -1,7 +1,7 @@
-// レビューの窓口を、正しいメソッドとパスで呼ぶか（docs/テスト設計/04_画面のロジック.md RA-01〜03。docs/機能定義書/02_読書レビューとタイムライン.md 7章）
+// レビューの窓口を、正しいメソッドとパスで呼ぶか（docs/テスト設計/04_画面のロジック.md RA-01〜07。docs/機能定義書/02_読書レビューとタイムライン.md 7章）
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiRequest } from '../client'
-import { fetchReview, fetchTimeline } from '../reviews'
+import { changeStatus, createReview, deleteReview, fetchReview, fetchTimeline, updateReview, type ReviewInput } from '../reviews'
 
 vi.mock('../client', () => ({ apiRequest: vi.fn<typeof apiRequest>() }))
 
@@ -25,5 +25,34 @@ describe('api/reviews', () => {
   it('RA-03 詳細は GET /reviews/{id}', async () => {
     await fetchReview('12')
     expect(apiRequest).toHaveBeenCalledWith('GET', '/reviews/12')
+  })
+
+  const input: ReviewInput = { bookTitle: '星の王子さま', author: '', status: 'FINISHED', rating: 5, body: '1行目\n2行目' }
+  const sentForm = () => {
+    const form = vi.mocked(apiRequest).mock.calls[0]?.[2]
+    expect(form).toBeInstanceOf(FormData)
+    return Object.fromEntries((form as FormData).entries())
+  }
+
+  it('RA-04 投稿は POST /reviews。すべての項目を multipart（FormData）で送る', async () => {
+    await createReview(input)
+    expect(apiRequest).toHaveBeenCalledWith('POST', '/reviews', expect.any(FormData))
+    expect(sentForm()).toEqual({ bookTitle: '星の王子さま', author: '', status: 'FINISHED', rating: '5', body: '1行目\n2行目' })
+  })
+
+  it('RA-05 修正は PUT /reviews/{id}。変えない項目も含めて、すべて送る', async () => {
+    await updateReview('12', input)
+    expect(apiRequest).toHaveBeenCalledWith('PUT', '/reviews/12', expect.any(FormData))
+    expect(Object.keys(sentForm())).toEqual(['bookTitle', 'author', 'status', 'rating', 'body'])
+  })
+
+  it('RA-06 ステータスの変更は PATCH /reviews/{id}/status に JSON で送る', async () => {
+    await changeStatus('12', 'READING')
+    expect(apiRequest).toHaveBeenCalledWith('PATCH', '/reviews/12/status', { status: 'READING' })
+  })
+
+  it('RA-07 削除は DELETE /reviews/{id}', async () => {
+    await deleteReview('12')
+    expect(apiRequest).toHaveBeenCalledWith('DELETE', '/reviews/12')
   })
 })
