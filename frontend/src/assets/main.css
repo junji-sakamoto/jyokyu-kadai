@@ -189,3 +189,185 @@ a {
   background: var(--color-danger);
   color: #ffffff;
 }
+
+/* ===== #45：タイムラインとレビュー詳細（画面モック mock/style.css から写した） ===== */
+:root {
+  --color-star: #bf8700;
+  --color-reading: #0969da;
+  --color-finished: #1a7f37;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-star: #e3b341;
+    --color-reading: #4493f8;
+    --color-finished: #3fb950;
+  }
+}
+
+.page-title {
+  font-size: 1.2rem;
+  margin: 0 0 12px;
+}
+
+.back-link {
+  background: none;
+  border: none;
+  color: var(--color-accent);
+  cursor: pointer;
+  font: inherit;
+  margin-bottom: 8px;
+  padding: 4px 0;
+}
+
+.empty {
+  color: var(--color-muted);
+  font-size: 1rem;
+  font-weight: normal;
+  padding: 24px 0;
+  text-align: center;
+}
+
+/* 続きの読み込み（画面設計 4章） */
+.list-footer {
+  color: var(--color-muted);
+  padding: 12px;
+  text-align: center;
+}
+
+.list-footer p {
+  margin: 0 0 8px;
+}
+
+/* レビューの表示（画面設計 7章） */
+.review-meta {
+  align-items: baseline;
+  color: var(--color-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+  gap: 4px 6px;
+}
+
+.display-name {
+  color: var(--color-text);
+  font-weight: bold;
+  margin-right: 4px;
+}
+
+.handle {
+  color: var(--color-muted);
+}
+
+.edited {
+  text-decoration: underline dotted;
+}
+
+.book-title {
+  color: var(--color-text);
+  display: inline;
+  font-size: 1.1rem;
+  font-weight: bold;
+  margin: 0;
+  text-decoration: none;
+}
+
+a.book-title:hover {
+  text-decoration: underline;
+}
+
+.book-author {
+  color: var(--color-muted);
+  margin-left: 8px;
+}
+
+.rating-line {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.stars {
+  color: var(--color-star);
+  letter-spacing: 1px;
+}
+
+.stars-text {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  margin-left: 6px;
+}
+
+/* 札は、色だけでなく文字でも区別する（画面設計 4章） */
+.badge {
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: bold;
+  padding: 0 10px;
+}
+
+.badge-reading {
+  color: var(--color-reading);
+}
+
+.badge-finished {
+  color: var(--color-finished);
+}
+
+.review-body {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* 一覧では感想を5行までにする（画面設計 7章） */
+.review-body.clamp {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  display: -webkit-box;
+  line-clamp: 5;
+  overflow: hidden;
+}
+
+.read-more {
+  display: inline-block;
+  margin-top: 2px;
+}
+
+.review-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 10px;
+}
+
+.action {
+  align-items: center;
+  border-radius: 999px;
+  color: var(--color-muted);
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px 8px;
+  text-decoration: none;
+}
+
+.action:hover {
+  background: var(--color-surface);
+}
+
+.action-static {
+  color: var(--color-muted);
+  padding: 2px 8px;
+}
+
+/* スマートフォンの並べ方（768px より狭いとき。画面設計 4章） */
+@media (max-width: 767px) {
+  .book-author {
+    display: block;
+    margin-left: 0;
+  }
+}

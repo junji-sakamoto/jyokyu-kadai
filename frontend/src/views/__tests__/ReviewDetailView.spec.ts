@@ -1,0 +1,96 @@
+// S-4 レビュー詳細と「← 戻る」（docs/テスト設計/05_画面の部品.md RD-01〜05。docs/画面設計.md 4・8章）
+import { render, screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { ApiError } from '@/api/client'
+import * as reviewsApi from '@/api/reviews'
+import type { Review } from '@/api/reviews'
+import ReviewDetailView from '../ReviewDetailView.vue'
+
+vi.mock('@/api/reviews')
+
+const review = (over: Partial<Review> = {}): Review => ({
+  id: '7',
+  user: { id: '1', username: 'yamada', displayName: '山田' },
+  bookTitle: '星の王子さま',
+  author: null,
+  rating: 4,
+  status: 'READING',
+  body: '1行目\n2行目\n3行目\n4行目\n5行目\n6行目',
+  photoUrl: null,
+  helpfulCount: 0,
+  helpfulByMe: false,
+  replyCount: 0,
+  finishedAt: null,
+  createdAt: '2026-12-03T05:05:00.000Z',
+  editedAt: null,
+  ...over,
+})
+
+async function setup(start: string[]) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'home', component: { template: '<p>タイムライン</p>' } },
+      { path: '/other', component: { template: '<p>ほかの画面</p>' } },
+      { path: '/reviews/:id', name: 'review', component: ReviewDetailView, props: true },
+    ],
+  })
+  for (const path of start) await router.push(path)
+  await router.isReady()
+  render({ template: '<RouterView />' }, { global: { plugins: [router] } })
+  return { router, user: userEvent.setup() }
+}
+
+describe('ReviewDetailView（レビュー詳細）', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it('RD-01 URL の ID でレビューを読み、全文と正確な日時を出す', async () => {
+    vi.mocked(reviewsApi.fetchReview).mockResolvedValue(review())
+    await setup(['/reviews/7'])
+    expect(await screen.findByRole('heading', { level: 1, name: '『星の王子さま』' })).toBeInTheDocument()
+    expect(reviewsApi.fetchReview).toHaveBeenCalledWith('7')
+    expect(screen.getByText('2026年12月3日 14:05')).toBeInTheDocument()
+    expect(screen.getByText(/6行目/)).toBeInTheDocument()
+  })
+
+  it('RD-02 ないレビュー（404）は「このレビューは見つかりません」', async () => {
+    vi.mocked(reviewsApi.fetchReview).mockRejectedValue(new ApiError({ status: 404, code: 'NOT_FOUND', detail: '見つかりません' }))
+    await setup(['/reviews/999'])
+    expect(await screen.findByRole('heading', { name: 'このレビューは見つかりません' })).toBeInTheDocument()
+  })
+
+  it('RD-03 404 以外で読めなければ「再読み込み」で読み直せる', async () => {
+    vi.mocked(reviewsApi.fetchReview)
+      .mockRejectedValueOnce(new ApiError({ status: 0, code: 'NETWORK', detail: 'つながりません' }))
+      .mockResolvedValueOnce(review())
+    const { user } = await setup(['/reviews/7'])
+    expect(await screen.findByRole('alert')).toHaveTextContent('レビューを読み込めませんでした')
+    await user.click(screen.getByRole('button', { name: '再読み込み' }))
+    expect(await screen.findByRole('heading', { name: '『星の王子さま』' })).toBeInTheDocument()
+  })
+
+  it('RD-04 「← 戻る」で、ひとつ前の画面に戻る', async () => {
+    vi.mocked(reviewsApi.fetchReview).mockResolvedValue(review())
+    const { router, user } = await setup(['/other', '/reviews/7'])
+    await screen.findByRole('heading', { name: '『星の王子さま』' })
+    // createMemoryHistory は window.history を使わないので、vue-router が残す「ひとつ前」をまねる
+    window.history.replaceState({ back: '/other' }, '')
+    const back = vi.spyOn(router, 'back')
+    await user.click(screen.getByRole('button', { name: '← 戻る' }))
+    expect(back).toHaveBeenCalled()
+    window.history.replaceState(null, '')
+  })
+
+  it('RD-05 ひとつ前の画面がなければ（URL を直接開いたとき）、タイムラインへ移る', async () => {
+    vi.mocked(reviewsApi.fetchReview).mockResolvedValue(review())
+    const { router, user } = await setup(['/reviews/7'])
+    await screen.findByRole('heading', { name: '『星の王子さま』' })
+    window.history.replaceState(null, '')
+    await user.click(screen.getByRole('button', { name: '← 戻る' }))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/'))
+  })
+})
