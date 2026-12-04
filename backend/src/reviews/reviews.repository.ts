@@ -34,9 +34,7 @@ export class ReviewsRepository {
    */
   findPage(cursor: ReviewCursor | null, limit: number): Promise<ReviewWithUser[]> {
     return this.prisma.review.findMany({
-      where: cursor
-        ? { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] }
-        : {},
+      where: cursor ? { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] } : {},
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
       include: WITH_USER,
