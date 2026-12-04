@@ -26,6 +26,8 @@ model User {
   updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
   refreshTokens RefreshToken[]
   reviews       Review[]
+  replies       Reply[]
+  helpfuls      Helpful[]
 
   @@map("users")
 }
@@ -53,12 +55,44 @@ model Review {
   createdAt    DateTime      @default(now()) @map("created_at") @db.DateTime(3)
   editedAt     DateTime?     @map("edited_at") @db.DateTime(3)
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replies      Reply[]
+  helpfuls     Helpful[]
 
   // データ設計 3章：タイムライン「全体」、「フォロー中」とプロフィール、本棚
   @@index([createdAt(sort: Desc), id(sort: Desc)])
   @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([userId, status, finishedAt(sort: Desc), id(sort: Desc)])
   @@map("reviews")
+}
+
+/// 返信（データ設計 2.4）。修正はできず、消すことだけできる
+model Reply {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  reviewId  BigInt   @map("review_id") @db.UnsignedBigInt
+  userId    BigInt   @map("user_id") @db.UnsignedBigInt
+  body      String   @db.VarChar(280)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // データ設計 3章：返信の一覧（古い順）
+  @@index([reviewId, createdAt, id])
+  @@index([userId])
+  @@map("replies")
+}
+
+/// 参考になった（データ設計 2.5）。主キー (user_id, review_id) で、同じ人が同じレビューに2回付けられないようにする
+model Helpful {
+  userId    BigInt   @map("user_id") @db.UnsignedBigInt
+  reviewId  BigInt   @map("review_id") @db.UnsignedBigInt
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@id([userId, reviewId])
+  // データ設計 3章：レビューを消したときの連鎖削除
+  @@index([reviewId])
+  @@map("helpfuls")
 }
 
 /// ログインのリフレッシュトークン（データ設計 2.7）。トークンそのものではなく SHA-256 のハッシュを持つ。

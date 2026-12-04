@@ -34,8 +34,12 @@ npm run start:dev    # http://localhost:3000 で起動する（変更すると�
 | --- | --- |
 | `src/main.ts` | 起動の入り口（番地 3000） |
 | `src/app.module.ts` | いちばん上のモジュール。設定（`.env`）、Prisma、ヘルスチェックを読み込む |
-| `src/prisma/` | データベースとやり取りする `PrismaService` |
+| `src/prisma/` | データベースとやり取りする `PrismaService`。レビューの行のロック（`lock-review.ts`） |
+| `src/common/` | すべての窓口で共通のもの（エラーの形、送り元の確認、入力のチェック） |
 | `src/health/` | `/health` の窓口 |
+| `src/auth/`、`src/users/` | 新規登録とログイン（段階1） |
+| `src/reviews/` | 読書レビューとタイムライン（段階2） |
+| `src/helpfuls/`、`src/replies/` | 参考になったと返信（段階3） |
 | `prisma/schema.prisma` | テーブルの形 |
 | `prisma7.config.ts` | Prisma の道具の設定（接続先） |
 | `test/` | 窓口のテスト（e2e） |

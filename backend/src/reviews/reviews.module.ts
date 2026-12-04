@@ -7,5 +7,7 @@ import { ReviewsService } from './reviews.service.js';
 @Module({
   controllers: [ReviewsController],
   providers: [ReviewsService, ReviewsRepository],
+  // 参考になったと返信で、レビューがあるか・書いた人を確かめるのに使う（#59）
+  exports: [ReviewsRepository],
 })
 export class ReviewsModule {}

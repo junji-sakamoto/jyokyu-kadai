@@ -10,6 +10,19 @@ const WITH_USER = { user: { select: { id: true, username: true, displayName: tru
 /** 書いた人の付いたレビュー */
 export type ReviewWithUser = Prisma.ReviewGetPayload<{ include: typeof WITH_USER }>;
 
+/** 見ている人が「参考になった」を付けたか（helpfulByMe）も付いたレビュー（機能定義書 03 4.3） */
+export type ReviewForViewer = ReviewWithUser & { helpfulByMe: boolean };
+
+/**
+ * 書いた人と、見ている人の「参考になった」（あれば1行）を一緒に読む。
+ * Prisma は、読んだレビューの ID でまとめて1回だけ helpfuls を調べる（1件ずつ調べない。データ設計 4.1。#59）
+ */
+const forViewer = (viewerId: bigint) => ({ ...WITH_USER, helpfuls: { where: { userId: viewerId }, select: { userId: true } } });
+
+function toViewerForm({ helpfuls, ...review }: ReviewWithUser & { helpfuls: unknown[] }): ReviewForViewer {
+  return { ...review, helpfulByMe: helpfuls.length > 0 };
+}
+
 /** 投稿・修正で書く項目 */
 export interface ReviewContent {
   bookTitle: string;
@@ -32,17 +45,24 @@ export class ReviewsRepository {
    * タイムライン（キーセット方式。データ設計 4.1）。新しい順に limit 件まで。
    * 続きの印があれば、その1件より古いもの：created_at < ? OR (created_at = ? AND id < ?)
    */
-  findPage(cursor: ReviewCursor | null, limit: number): Promise<ReviewWithUser[]> {
-    return this.prisma.review.findMany({
+  async findPage(cursor: ReviewCursor | null, limit: number, viewerId: bigint): Promise<ReviewForViewer[]> {
+    const rows = await this.prisma.review.findMany({
       where: cursor ? { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] } : {},
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
-      include: WITH_USER,
+      include: forViewer(viewerId),
     });
+    return rows.map(toViewerForm);
   }
 
   findById(id: bigint): Promise<ReviewWithUser | null> {
     return this.prisma.review.findUnique({ where: { id }, include: WITH_USER });
+  }
+
+  /** 詳細（見ている人が「参考になった」を付けたかも読む） */
+  async findForViewer(id: bigint, viewerId: bigint): Promise<ReviewForViewer | null> {
+    const review = await this.prisma.review.findUnique({ where: { id }, include: forViewer(viewerId) });
+    return review && toViewerForm(review);
   }
 
   /** 作る。投稿した日時と読了の日時をそろえるため、createdAt はサービスが渡す */

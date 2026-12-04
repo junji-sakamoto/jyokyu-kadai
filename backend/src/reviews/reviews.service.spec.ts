@@ -38,6 +38,9 @@ const input = (over: Partial<ReviewInputDto> = {}): ReviewInputDto => ({
   ...over,
 });
 
+/** 見ている人（タイムラインと詳細） */
+const VIEWER = 2n;
+
 async function codeOf(promise: Promise<unknown>) {
   const error = await promise.catch((e: unknown) => e);
   expect(error).toBeInstanceOf(AppException);
@@ -48,6 +51,7 @@ describe('ReviewsService', () => {
   let repo: {
     findPage: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
+    findForViewer: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     changeStatusFrom: ReturnType<typeof vi.fn>;
@@ -61,6 +65,7 @@ describe('ReviewsService', () => {
     repo = {
       findPage: vi.fn(),
       findById: vi.fn(),
+      findForViewer: vi.fn(),
       create: vi.fn().mockResolvedValue(review()),
       update: vi.fn().mockResolvedValue(review()),
       changeStatusFrom: vi.fn().mockResolvedValue(review()),
@@ -76,14 +81,14 @@ describe('ReviewsService', () => {
   describe('タイムライン', () => {
     it('RS-01 初めは続きの印なしで、1件多く（21件）頼む', async () => {
       repo.findPage.mockResolvedValue([]);
-      await service.list();
-      expect(repo.findPage).toHaveBeenCalledWith(null, PAGE_SIZE + 1);
+      await service.list(VIEWER);
+      expect(repo.findPage).toHaveBeenCalledWith(null, PAGE_SIZE + 1, VIEWER);
     });
 
     it('RS-02 21件返ってきたら20件だけを出し、20件目の日時と ID を続きの印にする', async () => {
       const rows = Array.from({ length: 21 }, (_, i) => review({ id: BigInt(100 - i) }));
       repo.findPage.mockResolvedValue(rows);
-      const page = await service.list();
+      const page = await service.list(VIEWER);
       expect(page.items).toHaveLength(20);
       expect(page.nextCursor).not.toBeNull();
       expect(decodeCursor(page.nextCursor ?? '')).toEqual({ createdAt: rows[19]?.createdAt, id: 81n });
@@ -91,16 +96,16 @@ describe('ReviewsService', () => {
 
     it('RS-03 20件以下なら続きの印は null', async () => {
       repo.findPage.mockResolvedValue(Array.from({ length: 20 }, (_, i) => review({ id: BigInt(i + 1) })));
-      expect((await service.list()).nextCursor).toBeNull();
+      expect((await service.list(VIEWER)).nextCursor).toBeNull();
       repo.findPage.mockResolvedValue([]);
-      expect(await service.list()).toEqual({ items: [], nextCursor: null });
+      expect(await service.list(VIEWER)).toEqual({ items: [], nextCursor: null });
     });
 
     it('RS-04 続きの印を読んで、リポジトリに渡す', async () => {
       repo.findPage.mockResolvedValue([]);
       const cursor = { createdAt: new Date('2026-12-02T00:00:00.123Z'), id: 55n };
-      await service.list(encodeCursor(cursor));
-      expect(repo.findPage).toHaveBeenCalledWith(cursor, PAGE_SIZE + 1);
+      await service.list(VIEWER, encodeCursor(cursor));
+      expect(repo.findPage).toHaveBeenCalledWith(cursor, PAGE_SIZE + 1, VIEWER);
     });
 
     it.each([
@@ -111,17 +116,18 @@ describe('ReviewsService', () => {
       ['ID が数字でない', Buffer.from('{"c":"2026-12-01T00:00:00.000Z","i":"1a"}').toString('base64url')],
       ['null', Buffer.from('null').toString('base64url')],
     ])('RS-05 読めない続きの印（%s）は BAD_REQUEST', async (_label, text) => {
-      expect(await codeOf(service.list(text))).toBe('BAD_REQUEST');
+      expect(await codeOf(service.list(VIEWER, text))).toBe('BAD_REQUEST');
       expect(repo.findPage).not.toHaveBeenCalled();
     });
   });
 
   describe('詳細', () => {
-    it('RS-06 あれば返し、なければ NOT_FOUND', async () => {
-      repo.findById.mockResolvedValueOnce(review());
-      expect((await service.get(10n)).id).toBe(10n);
-      repo.findById.mockResolvedValueOnce(null);
-      expect(await codeOf(service.get(11n))).toBe('NOT_FOUND');
+    it('RS-06 あれば返し、なければ NOT_FOUND。見ている人を渡す（helpfulByMe のため。#59）', async () => {
+      repo.findForViewer.mockResolvedValueOnce({ ...review(), helpfulByMe: true });
+      expect(await service.get(VIEWER, 10n)).toMatchObject({ id: 10n, helpfulByMe: true });
+      expect(repo.findForViewer).toHaveBeenCalledWith(10n, VIEWER);
+      repo.findForViewer.mockResolvedValueOnce(null);
+      expect(await codeOf(service.get(VIEWER, 11n))).toBe('NOT_FOUND');
     });
   });
 
