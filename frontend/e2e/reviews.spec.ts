@@ -278,7 +278,7 @@ test.describe('自分のレビューを変える', () => {
 })
 
 test.describe('守り', () => {
-  test('E2-14 Bさんには Aさんのレビューのボタンが出ず、直接頼んでも 404 で変わらない', async ({ page, browser }) => {
+  test('E2-14 Bさんには Aさんのレビューを直す・消すボタンが出ず、直接頼んでも 404 で変わらない', async ({ page, browser }) => {
     const a = await start(page, 'a')
     await postReview(page, { bookTitle: `${a.username} Aの本`, body: 'Aさんの感想' })
     const id = await reviewId(reviewItem(page, `${a.username} Aの本`))
@@ -286,7 +286,9 @@ test.describe('守り', () => {
     const b = await another(browser, 'b')
     const item = reviewItem(b.page, `${a.username} Aの本`)
     await expect(item).toBeVisible()
-    await expect(item.getByRole('button')).toHaveCount(0)
+    // 出るのは「参考になった」のボタンだけ（#61）。直す・消すボタンは出ない
+    await expect(item.getByRole('button')).toHaveCount(1)
+    await expect(item.getByRole('button', { name: '参考になった 0件' })).toBeVisible()
 
     const headers = { Origin: 'http://localhost:5173' }
     const put = await b.page.request.put(`/api/reviews/${id}`, {
