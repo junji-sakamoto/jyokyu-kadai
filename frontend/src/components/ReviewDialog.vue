@@ -158,8 +158,9 @@ function onClose(): void {
     <TextField id="review-author" ref="author" v-model="form.author" label="著者" autocomplete="off" :error="errors.author" />
 
     <div class="field">
-      <fieldset>
-        <legend>ステータス<span class="required">必須</span></legend>
+      <!-- ラジオボタンに required を付けると、選ぶ前から「無効」と読まれるので、まとまりに必須を付ける（#51） -->
+      <fieldset role="radiogroup" aria-required="true">
+        <legend>ステータス<span class="required" aria-hidden="true">必須</span></legend>
         <div class="radio-row">
           <label>
             <input
@@ -188,21 +189,22 @@ function onClose(): void {
     </div>
 
     <div class="field">
-      <fieldset>
-        <legend>星評価<span class="required">必須</span></legend>
+      <fieldset role="radiogroup" aria-required="true">
+        <legend>星評価<span class="required" aria-hidden="true">必須</span></legend>
         <StarInput ref="rating" v-model="form.rating" :error="errors.rating" error-id="review-rating-error" />
       </fieldset>
       <p v-if="errors.rating" id="review-rating-error" class="field-error">{{ errors.rating }}</p>
     </div>
 
     <div class="field">
-      <label for="review-body">感想<span class="required">必須</span></label>
+      <label for="review-body">感想<span class="required" aria-hidden="true">必須</span></label>
       <textarea
         id="review-body"
         ref="body"
         v-model="form.body"
         class="textarea"
         rows="6"
+        required
         :aria-invalid="errors.body ? 'true' : undefined"
         :aria-describedby="errors.body ? 'review-body-error review-body-counter' : 'review-body-counter'"
       ></textarea>

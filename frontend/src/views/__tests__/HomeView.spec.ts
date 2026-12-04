@@ -1,4 +1,4 @@
-// S-3 タイムライン（docs/テスト設計/05_画面の部品.md TL-01〜13。docs/画面設計.md 4・7・12章）
+// S-3 タイムライン（docs/テスト設計/05_画面の部品.md TL-01〜14。docs/画面設計.md 4・7・12章）
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
@@ -193,9 +193,9 @@ describe('HomeView（タイムライン）', () => {
     expect(buttons).toHaveLength(2)
     await user.click(buttons[0] as HTMLElement)
     expect(screen.getByRole('heading', { name: 'レビューを書く', level: 2 })).toBeInTheDocument()
-    await user.type(screen.getByLabelText('書籍名', { exact: false, selector: 'input' }), '新しい本')
+    await user.type(screen.getByRole('textbox', { name: '書籍名' }), '新しい本')
     await user.click(screen.getByRole('radio', { name: '星5つ' }))
-    await user.type(screen.getByLabelText('感想', { exact: false, selector: 'textarea' }), 'よかった')
+    await user.type(screen.getByRole('textbox', { name: '感想' }), 'よかった')
     await user.click(screen.getByRole('button', { name: '投稿する' }))
     await waitFor(() => expect(screen.getAllByRole('link', { name: /^『.+』$/ }).map((a) => a.textContent)).toEqual(['『新しい本』', '『本2』', '『本1』']))
     expect(screen.queryByRole('heading', { name: 'レビューを書く', level: 2 })).not.toBeInTheDocument()
@@ -207,9 +207,9 @@ describe('HomeView（タイムライン）', () => {
     const user = await setup()
     await screen.findByText('まだレビューはありません。最初のレビューを書いてみましょう')
     await user.click(screen.getAllByRole('button', { name: 'レビューを書く' })[1] as HTMLElement)
-    await user.type(screen.getByLabelText('書籍名', { exact: false, selector: 'input' }), '本1')
+    await user.type(screen.getByRole('textbox', { name: '書籍名' }), '本1')
     await user.click(screen.getByRole('radio', { name: '星3つ' }))
-    await user.type(screen.getByLabelText('感想', { exact: false, selector: 'textarea' }), '感想')
+    await user.type(screen.getByRole('textbox', { name: '感想' }), '感想')
     await user.click(screen.getByRole('button', { name: '投稿する' }))
     await waitFor(() => expect(titles()).toEqual(['『本1』']))
     expect(screen.queryByText('まだレビューはありません。最初のレビューを書いてみましょう')).not.toBeInTheDocument()
@@ -221,7 +221,7 @@ describe('HomeView（タイムライン）', () => {
     const user = await setup()
     await waitFor(() => expect(titles()).toHaveLength(3))
     await user.click(within(item('本2')).getByRole('button', { name: '編集' }))
-    const bookTitle = screen.getByLabelText('書籍名', { exact: false, selector: 'input' })
+    const bookTitle = screen.getByRole('textbox', { name: '書籍名' })
     expect(bookTitle).toHaveValue('本2')
     await user.clear(bookTitle)
     await user.type(bookTitle, '直した本')
@@ -274,5 +274,23 @@ describe('HomeView（タイムライン）', () => {
     await waitFor(() => expect(titles()).toEqual(['『本1』']))
     expect(reviewsApi.deleteReview).toHaveBeenLastCalledWith('2')
     expect(useToastStore().message).toBe('レビューを削除しました')
+  })
+
+  it('TL-14 消したら、次のレビューの書籍名へフォーカスを移す。最後なら1つ前、1件もなくなったら見出しへ（#51）', async () => {
+    vi.mocked(reviewsApi.fetchTimeline).mockResolvedValue(page(3, 3, null))
+    vi.mocked(reviewsApi.deleteReview).mockResolvedValue(undefined)
+    const user = await setup()
+    await waitFor(() => expect(titles()).toHaveLength(3))
+    const remove = async (bookTitle: string) => {
+      await user.click(within(item(bookTitle)).getByRole('button', { name: '削除' }))
+      await user.click(within(confirmDialog()).getByRole('button', { name: '削除する' }))
+    }
+
+    await remove('本2')
+    await waitFor(() => expect(screen.getByRole('link', { name: '『本1』' })).toHaveFocus())
+    await remove('本1')
+    await waitFor(() => expect(screen.getByRole('link', { name: '『本3』' })).toHaveFocus())
+    await remove('本3')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'タイムライン', level: 1 })).toHaveFocus())
   })
 })
