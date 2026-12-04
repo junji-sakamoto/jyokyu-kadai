@@ -1,5 +1,5 @@
 /**
- * ReviewsRepository のテスト（docs/テスト設計/01_リポジトリ.md RR-01〜09）。
+ * ReviewsRepository のテスト（docs/テスト設計/01_リポジトリ.md RR-01〜10）。
  * 使い捨ての MySQL（Testcontainers）に実際に読み書きする。npm run test:e2e で流れる。
  */
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -58,17 +58,17 @@ describe('ReviewsRepository', () => {
   it('RR-02 一覧は投稿した日時の新しい順。同じ日時なら ID の大きい順', async () => {
     const same = new Date('2026-12-03T00:00:00.000Z');
     const [a, b, c] = await seed([new Date('2026-12-02T00:00:00.000Z'), same, same]);
-    const page = await repo.findPage(null, 10);
+    const page = await repo.findPage(null, 10, userId);
     expect(page.map((r) => r.id)).toEqual([c?.id, b?.id, a?.id]);
   });
 
   it('RR-03 続きの印のあとから読むと、同じ日時の2件でも、重ならず漏れない', async () => {
     const same = new Date('2026-12-03T00:00:00.000Z');
     const rows = await seed([new Date('2026-12-01T00:00:00.000Z'), same, same, same, new Date('2026-12-04T00:00:00.000Z')]);
-    const first = await repo.findPage(null, 2);
+    const first = await repo.findPage(null, 2, userId);
     const last = first.at(-1);
     if (!last) throw new Error('1ページ目が空');
-    const second = await repo.findPage({ createdAt: last.createdAt, id: last.id }, 10);
+    const second = await repo.findPage({ createdAt: last.createdAt, id: last.id }, 10, userId);
     const ids = [...first, ...second].map((r) => r.id);
     expect(ids).toEqual([...rows].reverse().map((r) => r.id));
   });
@@ -130,5 +130,25 @@ describe('ReviewsRepository', () => {
       SELECT TABLE_COLLATION AS collation FROM information_schema.TABLES
       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews'`;
     expect(rows).toEqual([{ collation: 'utf8mb4_0900_ai_ci' }]);
+  });
+
+  it('RR-10 一覧と詳細に、見ている人が「参考になった」を付けたか（helpfulByMe）が付く（#59）', async () => {
+    const [older, newer] = await seed([new Date('2026-12-02T00:00:00.000Z'), new Date('2026-12-03T00:00:00.000Z')]);
+    const bob = await prisma.user.create({ data: { email: 'bob@example.com', passwordHash: 'x', username: 'bob', displayName: 'ボブ' } });
+    await prisma.helpful.create({ data: { userId: bob.id, reviewId: older?.id ?? 0n } });
+    const flags = async (viewer: bigint) => (await repo.findPage(null, 10, viewer)).map((r) => [r.id, r.helpfulByMe]);
+    expect(await flags(bob.id)).toEqual([
+      [newer?.id, false],
+      [older?.id, true],
+    ]);
+    expect(await flags(userId)).toEqual([
+      [newer?.id, false],
+      [older?.id, false],
+    ]);
+    expect((await repo.findForViewer(older?.id ?? 0n, bob.id))?.helpfulByMe).toBe(true);
+    expect((await repo.findForViewer(older?.id ?? 0n, userId))?.helpfulByMe).toBe(false);
+    expect(await repo.findForViewer(999n, bob.id)).toBeNull();
+    // 返す形に helpfuls の行そのものは残さない
+    expect(await repo.findForViewer(older?.id ?? 0n, bob.id)).not.toHaveProperty('helpfuls');
   });
 });

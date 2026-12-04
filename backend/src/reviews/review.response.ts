@@ -1,11 +1,13 @@
 import { toUserResponse, type UserResponse } from '../users/user.response.js';
 import type { ReadingStatus } from './reading-status.js';
-import type { ReviewWithUser } from './reviews.repository.js';
+import type { ReviewForViewer, ReviewWithUser } from './reviews.repository.js';
 
 /**
  * 画面に返すレビューの形（docs/機能定義書/02_読書レビューとタイムライン.md 7章）。
  * - ID は文字列、日時は世界標準時の ISO 8601 の文字列（データ設計 2.1）
- * - 写真は段階4、「参考になった」を自分が付けたかは段階3で作る。それまでは photoUrl は null、helpfulByMe は false（#40）
+ * - 写真は段階4で作る。それまでは photoUrl は null（#40）
+ * - helpfulByMe：見ている人が「参考になった」を付けたか（#59）。投稿・修正・ステータスの変更は自分のレビューで、
+ *   自分のレビューには付けられない（機能定義書 03 2章）ので、いつも false になる
  */
 export interface ReviewResponse {
   id: string;
@@ -30,7 +32,7 @@ export interface ReviewPageResponse {
   nextCursor: string | null;
 }
 
-export function toReviewResponse(review: ReviewWithUser): ReviewResponse {
+export function toReviewResponse(review: ReviewWithUser | ReviewForViewer): ReviewResponse {
   return {
     id: review.id.toString(),
     user: toUserResponse(review.user),
@@ -41,7 +43,7 @@ export function toReviewResponse(review: ReviewWithUser): ReviewResponse {
     body: review.body,
     photoUrl: null,
     helpfulCount: review.helpfulCount,
-    helpfulByMe: false,
+    helpfulByMe: 'helpfulByMe' in review && review.helpfulByMe,
     replyCount: review.replyCount,
     finishedAt: review.finishedAt?.toISOString() ?? null,
     createdAt: review.createdAt.toISOString(),

@@ -3,13 +3,13 @@ import { AppException } from '../common/errors/app.exception.js';
 import type { ReviewInputDto } from './dto/review-input.dto.js';
 import type { ReadingStatus } from './reading-status.js';
 import { decodeCursor, encodeCursor } from './review-cursor.js';
-import { ReviewsRepository, type ReviewWithUser } from './reviews.repository.js';
+import { ReviewsRepository, type ReviewForViewer, type ReviewWithUser } from './reviews.repository.js';
 
 /** タイムラインに一度に出す数（docs/機能定義書/02_読書レビューとタイムライン.md 4.4） */
 export const PAGE_SIZE = 20;
 
 export interface ReviewPage {
-  items: ReviewWithUser[];
+  items: ReviewForViewer[];
   nextCursor: string | null;
 }
 
@@ -21,10 +21,10 @@ export interface ReviewPage {
 export class ReviewsService {
   constructor(private readonly reviews: ReviewsRepository) {}
 
-  /** F-24、F-25 タイムライン「全体」。1件多く読み、続きがあるかを知る */
-  async list(cursorText?: string): Promise<ReviewPage> {
+  /** F-24、F-25 タイムライン「全体」。1件多く読み、続きがあるかを知る。viewerId は見ている人（helpfulByMe のため） */
+  async list(viewerId: bigint, cursorText?: string): Promise<ReviewPage> {
     const cursor = cursorText === undefined ? null : decodeCursor(cursorText);
-    const rows = await this.reviews.findPage(cursor, PAGE_SIZE + 1);
+    const rows = await this.reviews.findPage(cursor, PAGE_SIZE + 1, viewerId);
     const items = rows.slice(0, PAGE_SIZE);
     // 21件目があるときだけ、20件目を続きの印にする
     const last = rows.length > PAGE_SIZE ? items.at(-1) : undefined;
@@ -32,8 +32,8 @@ export class ReviewsService {
   }
 
   /** F-26 レビューの詳細 */
-  async get(id: bigint): Promise<ReviewWithUser> {
-    const review = await this.reviews.findById(id);
+  async get(viewerId: bigint, id: bigint): Promise<ReviewForViewer> {
+    const review = await this.reviews.findForViewer(id, viewerId);
     if (!review) throw new AppException('NOT_FOUND');
     return review;
   }
