@@ -3,7 +3,7 @@
 # どこで落ちたかが PR の画面で一目でわかるようにする。
 # 手元で同じ点検をするには：
 # - 画面（frontend）：npm run check、npm test、npm run build、npm run e2e
-# - サーバー（backend）：npm run check、npm run format:check、npm run build、npm test、npm run test:e2e（MySQL を起動しておく）
+# - サーバー（backend）：npm run check、npm run format:check、npm run build、npm test、npm run test:e2e（MySQL と LocalStack は Testcontainers が起動する）
 # テストの報告とカバレッジは、実行の画面の「Artifacts」に 7日残る。
 # main はルールセット「main を保護する」で守っていて、下の5つの仕事がすべて通らないと取り込めない（#14）。
 # 仕事の名前（name:）を変えたり、仕事を足したりしたときは、ルールセットの必須の点検の名前も合わせて直す（CLAUDE.md）
@@ -31,6 +31,10 @@ env:
   MYSQL_USER: ci
   MYSQL_PASSWORD: ci-password
   MYSQL_ROOT_PASSWORD: ci-root-password
+  # 写真の保存先（#71）。E2E では compose.yaml の LocalStack（S3 のまね）を使う。窓口のテストは Testcontainers の LocalStack に差しかえる
+  S3_BUCKET: jyokyu-kadai-images
+  AWS_REGION: ap-northeast-1
+  S3_ENDPOINT: http://localhost:4566
 
 jobs:
   # ===== 1. 画面（フロントエンド） =====
@@ -160,9 +164,10 @@ jobs:
             frontend/package-lock.json
             backend/package-lock.json
       # 画面からサーバー・データベースまでを通して確かめる（docs/テスト設計/06_E2E.md。#36）
-      - name: MySQL を起動する
+      # 写真の保存先の LocalStack も一緒に起動する。サーバーは起動するときに S3_BUCKET を読む（#71）
+      - name: MySQL と LocalStack を起動する
         working-directory: .
-        run: docker compose up -d --wait db
+        run: docker compose up -d --wait db s3
       - name: サーバーの部品を入れ、テーブルを作る
         working-directory: backend
         run: |
@@ -222,10 +227,10 @@ jobs:
       # 画面は本番と同じ作り方（build ＋ preview）。接続情報は、このワークフローの env（MYSQL_*）と JWT_SECRET
       - name: E2E を流す
         run: npx playwright test --project=chromium
-      - name: 失敗したときに MySQL のログを出す
+      - name: 失敗したときに MySQL と LocalStack のログを出す
         if: failure()
         working-directory: .
-        run: docker compose logs db
+        run: docker compose logs db s3
       # 成功・失敗にかかわらず毎回残す（7日）。
       # 見かた：Artifacts から zip をダウンロードして展開し、frontend で npx playwright show-report <展開したフォルダ>/playwright-report
       - name: テストレポートを残す
