@@ -4,7 +4,7 @@
  * 書籍名にテストのユーザーの名前を入れて、自分のレビューを見分ける。
  */
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   fillReview,
   openWriteDialog,
@@ -15,23 +15,8 @@ import {
   seedReviews,
   today,
 } from './support/reviews'
-import { newUser, signup, type TestUser } from './support/users'
-
-/** 新しいユーザーで登録し、タイムラインを開いた状態にする */
-async function start(page: Page, prefix = 'rv'): Promise<TestUser> {
-  const user = newUser(prefix)
-  await signup(page, user)
-  await expect(page.getByRole('heading', { level: 1, name: 'タイムライン' })).toBeVisible()
-  return user
-}
-
-/** 別のブラウザ（Cookie を分けた窓）で、もう1人を登録する */
-async function another(browser: Browser, prefix: string) {
-  const context = await browser.newContext()
-  const page = await context.newPage()
-  const user = await start(page, prefix)
-  return { context, page, user }
-}
+import { toast } from './support/toast'
+import { another, start } from './support/users'
 
 /** 押せないボタンを押そうとする（押せないボタンは合図を出さないので、包んだ部品が受け取る。画面設計 13章） */
 const pressGuarded = (page: Page) => reviewDialog(page).locator('.guard').click()
@@ -43,7 +28,7 @@ test.describe('投稿', () => {
     await expect(dialog.getByRole('textbox', { name: '書籍名' })).toBeFocused()
     await fillReview(dialog, { bookTitle: `${user.username} 星の王子さま`, author: 'サン＝テグジュペリ', status: 'FINISHED', rating: 5, body: '面白かった' })
     await dialog.getByRole('button', { name: '投稿する' }).click()
-    await expect(page.getByRole('status')).toHaveText('レビューを投稿しました')
+    await expect(toast(page)).toHaveText('レビューを投稿しました')
     await expect(dialog).toBeHidden()
     const first = page.locator('article.review').first()
     await expect(first.getByRole('link', { name: `『${user.username} 星の王子さま』` })).toBeVisible()
@@ -66,7 +51,7 @@ test.describe('投稿', () => {
       await expect(d.getByRole('button', { name: '投稿する' })).toBeDisabled()
       await expect(d.locator('.guard')).toHaveAttribute('title', c.reason)
       await pressGuarded(page)
-      await expect(page.getByRole('status')).toHaveText(c.reason)
+      await expect(toast(page)).toHaveText(c.reason)
       await expect(d.locator('.field-error', { hasText: c.reason })).toBeVisible()
     }
     await page.reload()
@@ -93,7 +78,7 @@ test.describe('投稿', () => {
 
     await fillReview(dialog, { body: '👍'.repeat(1000) })
     await submit.click()
-    await expect(page.getByRole('status')).toHaveText('レビューを投稿しました')
+    await expect(toast(page)).toHaveText('レビューを投稿しました')
     await expect(reviewItem(page, title100)).toHaveCount(1)
   })
 
@@ -190,7 +175,7 @@ test.describe('自分のレビューを変える', () => {
     const item = reviewItem(page, `${user.username} 読了`)
     await item.getByRole('button', { name: '読了にする' }).dblclick()
     await expect(item.getByText(`読了 ${today()}`)).toBeVisible()
-    await expect(page.getByRole('status')).toHaveText(`『${user.username} 読了』を読了にしました`)
+    await expect(toast(page)).toHaveText(`『${user.username} 読了』を読了にしました`)
     const id = await reviewId(item)
     const finished = await (await page.request.get(`/api/reviews/${id}`)).json()
     expect(finished.status).toBe('FINISHED')
@@ -216,7 +201,7 @@ test.describe('自分のレビューを変える', () => {
     await expect(dialog.getByRole('textbox', { name: '感想' })).toHaveValue('前の感想')
     await fillReview(dialog, { bookTitle: `${user.username} 直した`, body: '直した感想' })
     await dialog.getByRole('button', { name: '保存' }).click()
-    await expect(page.getByRole('status')).toHaveText('レビューを保存しました')
+    await expect(toast(page)).toHaveText('レビューを保存しました')
     await expect(mine()).toHaveText([`『${user.username} 新しい』`, `『${user.username} 直した』`])
     const item = reviewItem(page, `${user.username} 直した`)
     await expect(item.getByText('編集済み')).toBeVisible()
@@ -270,7 +255,7 @@ test.describe('自分のレビューを変える', () => {
 
     await item.getByRole('button', { name: '削除' }).click()
     await confirm.getByRole('button', { name: '削除する' }).click()
-    await expect(page.getByRole('status')).toHaveText('レビューを削除しました')
+    await expect(toast(page)).toHaveText('レビューを削除しました')
     await expect(item).toHaveCount(0)
     await page.goto(`/reviews/${id}`)
     await expect(page.getByRole('heading', { name: 'このレビューは見つかりません' })).toBeVisible()

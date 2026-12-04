@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Browser, type Page } from '@playwright/test'
 
 /** テストのたびにちがうユーザー（手元の開発用のデータとぶつからないように） */
 export function newUser(prefix = 'e2e') {
@@ -21,7 +21,24 @@ export async function signup(page: Page, user: TestUser) {
   await page.goto('/signup')
   await fillSignup(page, user)
   await page.getByRole('button', { name: '登録する' }).click()
-  await expect(page).toHaveURL(/\/$/)
+  // パスワードを暗号化して保存するので、4つのブラウザを同時に流すと5秒を超えることがある
+  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 })
+}
+
+/** 新しいユーザーで登録し、タイムラインを開いた状態にする */
+export async function start(page: Page, prefix = 'rv'): Promise<TestUser> {
+  const user = newUser(prefix)
+  await signup(page, user)
+  await expect(page.getByRole('heading', { level: 1, name: 'タイムライン' })).toBeVisible()
+  return user
+}
+
+/** 別のブラウザ（Cookie を分けた窓）で、もう1人を登録する */
+export async function another(browser: Browser, prefix: string) {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const user = await start(page, prefix)
+  return { context, page, user }
 }
 
 /** ログイン画面で入力してログインする */

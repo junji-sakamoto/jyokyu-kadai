@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { toast } from './toast'
 
 /** 段階2 のレビューの E2E で使う手伝い（docs/テスト設計/06_E2E.md。#55） */
 
@@ -45,7 +46,7 @@ export async function postReview(page: Page, fields: ReviewFields): Promise<void
   await fillReview(dialog, { rating: 3, ...fields })
   await dialog.getByRole('button', { name: '投稿する' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('status')).toHaveText('レビューを投稿しました')
+  await expect(toast(page)).toHaveText('レビューを投稿しました')
   await expect(page.locator('article.review').first().getByRole('link', { name: `『${fields.bookTitle}』`, exact: true })).toBeVisible()
 }
 

@@ -4,6 +4,7 @@
  */
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { toast } from './support/toast'
 import { fillSignup, login, newUser, signup } from './support/users'
 
 const logoutButton = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'ログアウト' })
@@ -14,7 +15,7 @@ test.describe('新規登録', () => {
     await signup(page, user)
     await expect(page.getByRole('heading', { level: 1, name: 'タイムライン' })).toBeVisible()
     await expect(logoutButton(page)).toBeVisible()
-    await expect(page.getByRole('status')).toHaveText('アカウントを作りました')
+    await expect(toast(page)).toHaveText('アカウントを作りました')
     // 表示名は、今の画面にはまだ出ないので、サーバーに聞いて確かめる（同じブラウザの Cookie で）
     const me = await page.request.get('/api/auth/me')
     expect(await me.json()).toMatchObject({ username: user.username, displayName: user.username })
@@ -94,7 +95,7 @@ test.describe('ログインとログアウト', () => {
     await signup(page, newUser())
     await logoutButton(page).click()
     await expect(page).toHaveURL(/\/login$/)
-    await expect(page.getByRole('status').filter({ hasText: 'ログアウトしました' })).toBeVisible()
+    await expect(toast(page).filter({ hasText: 'ログアウトしました' })).toBeVisible()
     await page.goBack()
     await expect(page).toHaveURL(/\/login/)
     await expect(page.getByRole('heading', { name: 'タイムライン' })).toHaveCount(0)
