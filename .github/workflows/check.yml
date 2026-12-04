@@ -172,8 +172,37 @@ jobs:
           echo "JWT_SECRET=$secret" >> "$GITHUB_ENV"
       - name: 画面の部品を入れる
         run: npm ci
+      # ブラウザを入れる手順は、GitHub のランナーの不調で止まることがある（#12 で12分、#41 で19分。流し直すと数十秒）。
+      # そのため、ブラウザはキャッシュに残してダウンロードを減らし、入れる手順は1回4分で区切って3回までやり直す（#13）
+      - name: Playwright の版を調べる（キャッシュの鍵にする）
+        id: playwright
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+      - name: ブラウザのキャッシュを読む
+        id: browser-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
       - name: ブラウザを入れる（Chromium）
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 14
+        env:
+          # キャッシュがあれば、OS の部品だけを入れる（ブラウザはダウンロードしない）
+          CACHE_HIT: ${{ steps.browser-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" = "true" ]; then
+            command=(npx playwright install-deps chromium)
+          else
+            command=(npx playwright install --with-deps chromium)
+          fi
+          for attempt in 1 2 3; do
+            # timeout は、止まった手順の子のプロセス（apt など）もまとめて止める
+            if timeout 4m "${command[@]}"; then
+              exit 0
+            fi
+            echo "::warning::ブラウザを入れる手順が ${attempt} 回目で止まったか失敗した。やり直す"
+          done
+          echo "::error::ブラウザを3回入れられなかった。GitHub の不調なら、時間をおいて流し直す"
+          exit 1
       # サーバー（3000）と画面（5173）は、playwright.config.ts の webServer が組み立てて起動する。
       # 画面は本番と同じ作り方（build ＋ preview）。接続情報は、このワークフローの env（MYSQL_*）と JWT_SECRET
       - name: E2E を流す
