@@ -11,7 +11,13 @@ import { createTestPrisma, resetDatabase } from './support/database.js';
 
 /** 投稿で送る項目（multipart では、どれも文字で送る） */
 type Fields = Record<string, string>;
-const valid: Fields = { bookTitle: '星の王子さま', author: 'サン＝テグジュペリ', status: 'READING', rating: '4', body: '大人になってから読むと、まったく違う本に見えた。' };
+const valid: Fields = {
+  bookTitle: '星の王子さま',
+  author: 'サン＝テグジュペリ',
+  status: 'READING',
+  rating: '4',
+  body: '大人になってから読むと、まったく違う本に見えた。',
+};
 
 /** multipart/form-data の項目を付ける */
 function withFields(req: Test, fields: Fields): Test {
@@ -90,12 +96,16 @@ describe('読書レビューとタイムライン (e2e)', () => {
     });
 
     it('AR-02 読了で投稿すると、読了の日時は投稿した日時と同じ', async () => {
-      const res = await as(alice).post({ ...valid, status: 'FINISHED' }).expect(201);
+      const res = await as(alice)
+        .post({ ...valid, status: 'FINISHED' })
+        .expect(201);
       expect(res.body.finishedAt).toBe(res.body.createdAt);
     });
 
     it('AR-03 前後の空白と改行は取り除き、途中の改行は残す。著者が空なら null', async () => {
-      const res = await as(alice).post({ ...valid, bookTitle: '  題  ', author: '   ', body: '\n 1行目\n2行目 \n' }).expect(201);
+      const res = await as(alice)
+        .post({ ...valid, bookTitle: '  題  ', author: '   ', body: '\n 1行目\n2行目 \n' })
+        .expect(201);
       expect([res.body.bookTitle, res.body.author, res.body.body]).toEqual(['題', null, '1行目\n2行目']);
     });
 
@@ -110,11 +120,15 @@ describe('読書レビューとタイムライン (e2e)', () => {
       ['感想 絵文字1000文字', { body: '😀'.repeat(1000) }, 201],
       ['感想 異体字セレクタ付き 1000文字', { body: '❤️'.repeat(500) }, 201],
     ])('AR-04 文字数の境目：%s は %i', async (_label, over, status) => {
-      await as(alice).post({ ...valid, ...over }).expect(status);
+      await as(alice)
+        .post({ ...valid, ...over })
+        .expect(status);
     });
 
     it('AR-05 入力の誤りは 400 VALIDATION_FAILED で、項目ごとに画面と同じ文言を返す', async () => {
-      const res = await as(alice).post({ bookTitle: ' ', status: 'DONE', rating: '0', body: 'あ'.repeat(1001) }).expect(400);
+      const res = await as(alice)
+        .post({ bookTitle: ' ', status: 'DONE', rating: '0', body: 'あ'.repeat(1001) })
+        .expect(400);
       expect(res.body.code).toBe('VALIDATION_FAILED');
       expect(res.body.errors).toEqual({
         bookTitle: ['書籍名を入力してください'],
@@ -125,12 +139,16 @@ describe('読書レビューとタイムライン (e2e)', () => {
     });
 
     it.each(['', '6', '3.5', 'abc'])('AR-06 星評価「%s」は断る', async (rating) => {
-      const res = await as(alice).post({ ...valid, rating }).expect(400);
+      const res = await as(alice)
+        .post({ ...valid, rating })
+        .expect(400);
       expect(res.body.errors.rating).toEqual(['星評価を選んでください']);
     });
 
     it('AR-07 知らない項目（書いた人の ID など）は断る', async () => {
-      const res = await as(alice).post({ ...valid, userId: '999' }).expect(400);
+      const res = await as(alice)
+        .post({ ...valid, userId: '999' })
+        .expect(400);
       expect(res.body.errors.userId).toEqual(['知らない項目です']);
     });
 
@@ -142,7 +160,9 @@ describe('読書レビューとタイムライン (e2e)', () => {
 
     it('AR-09 `<script>` もそのままの文字で保存して返す', async () => {
       const text = '<script>alert(1)</script>';
-      const res = await as(alice).post({ ...valid, bookTitle: text, body: text }).expect(201);
+      const res = await as(alice)
+        .post({ ...valid, bookTitle: text, body: text })
+        .expect(201);
       expect([res.body.bookTitle, res.body.body]).toEqual([text, text]);
     });
   });
@@ -181,7 +201,9 @@ describe('読書レビューとタイムライン (e2e)', () => {
     it('AR-14 修正すると、すべての項目が変わり、editedAt が入る。投稿した日時と並び順は変わらない', async () => {
       const first = await postReview(alice, { ...valid, bookTitle: '古い' });
       await postReview(alice, { ...valid, bookTitle: '新しい' });
-      const res = await as(alice).put(first.id, { ...valid, bookTitle: '直した', author: '', rating: '5', status: 'FINISHED' }).expect(200);
+      const res = await as(alice)
+        .put(first.id, { ...valid, bookTitle: '直した', author: '', rating: '5', status: 'FINISHED' })
+        .expect(200);
       expect(res.body).toMatchObject({ bookTitle: '直した', author: null, rating: 5, status: 'FINISHED' });
       expect(res.body.editedAt).toEqual(expect.any(String));
       expect(res.body.finishedAt).toBe(res.body.editedAt);
@@ -191,7 +213,9 @@ describe('読書レビューとタイムライン (e2e)', () => {
 
     it('AR-15 修正でも入力を確かめる', async () => {
       const { id } = await postReview(alice);
-      const res = await as(alice).put(id, { ...valid, body: '' }).expect(400);
+      const res = await as(alice)
+        .put(id, { ...valid, body: '' })
+        .expect(400);
       expect(res.body.errors.body).toEqual(['感想を入力してください']);
     });
 

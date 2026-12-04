@@ -69,11 +69,7 @@ describe('共通の仕組み (e2e)', () => {
 
   describe('送り元（Origin）の確認', () => {
     it('許した送り元からの POST は通る', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/_test/echo')
-        .set('Origin', TEST_ORIGIN)
-        .send({ name: '山田' })
-        .expect(201);
+      const res = await request(app.getHttpServer()).post('/api/_test/echo').set('Origin', TEST_ORIGIN).send({ name: '山田' }).expect(201);
       expect(res.body).toEqual({ name: '山田' });
     });
 

@@ -29,10 +29,7 @@ export class TokenService {
   }
 
   signAccessToken(userId: bigint): Promise<string> {
-    return this.jwt.signAsync(
-      { sub: userId.toString() },
-      { secret: this.secret, algorithm: 'HS256', expiresIn: ACCESS_TOKEN_TTL_SECONDS },
-    );
+    return this.jwt.signAsync({ sub: userId.toString() }, { secret: this.secret, algorithm: 'HS256', expiresIn: ACCESS_TOKEN_TTL_SECONDS });
   }
 
   /** 正しく期限内なら、ユーザーの ID。そうでなければ null */

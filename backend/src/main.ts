@@ -11,10 +11,7 @@ async function bootstrap() {
 
   // API 仕様書の画面（Swagger UI。/api/docs）。手元と CI だけで出し、本番（AWS）では出さない（機能定義書 01 4.5）
   if (config.get<string>('NODE_ENV') !== 'production') {
-    const document = SwaggerModule.createDocument(
-      app,
-      new DocumentBuilder().setTitle('読書記録 SNS の窓口').setVersion('0.1').build(),
-    );
+    const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('読書記録 SNS の窓口').setVersion('0.1').build());
     SwaggerModule.setup('api/docs', app, document, { jsonDocumentUrl: 'api/docs-json' });
   }
 
