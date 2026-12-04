@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { fetchTimeline, type Review } from '@/api/reviews'
 import ReviewDialog from '@/components/ReviewDialog.vue'
 import ReviewItem from '@/components/ReviewItem.vue'
@@ -20,6 +20,22 @@ const moreState = ref<'idle' | 'loading' | 'error'>('idle')
 const reviews = ref<Review[]>([])
 const nextCursor = ref<string | null>(null)
 
+const section = useTemplateRef<HTMLElement>('section')
+const heading = useTemplateRef<HTMLHeadingElement>('heading')
+
+/**
+ * 消したあと、押した「削除」ボタンがなくなるので、フォーカスがページの先頭へ戻ってしまう。
+ * キーボードで使う人が迷わないよう、同じ位置に来たレビュー（なければ1つ前）の書籍名へ、
+ * 1件もなくなったら見出しへ移す。送っているあいだにほかの部品へ移っていたら、動かさない（#51）
+ */
+async function focusAfterRemoval(index: number): Promise<void> {
+  await nextTick()
+  if (document.activeElement && document.activeElement !== document.body) return
+  const titles = section.value?.querySelectorAll<HTMLElement>('article.review .book-title') ?? []
+  const target = titles[Math.min(index, titles.length - 1)] ?? heading.value
+  target?.focus()
+}
+
 /** 自分のレビューのボタンと S-9。投稿は一番上に足し、直したものはその場で書きかえ、消したものは外す */
 const actions = useReviewActions({
   created: (review) => reviews.value.unshift(review),
@@ -28,7 +44,9 @@ const actions = useReviewActions({
     if (index >= 0) reviews.value[index] = review
   },
   removed: (review) => {
+    const index = reviews.value.findIndex((r) => r.id === review.id)
     reviews.value = reviews.value.filter((r) => r.id !== review.id)
+    void focusAfterRemoval(index)
   },
 })
 
@@ -100,9 +118,9 @@ function retryMore(): void {
 </script>
 
 <template>
-  <section class="timeline">
+  <section ref="section" class="timeline">
     <div class="timeline-top">
-      <h1 class="page-title">タイムライン</h1>
+      <h1 ref="heading" class="page-title" tabindex="-1">タイムライン</h1>
       <button type="button" class="button button-primary" @click="actions.openCreate">レビューを書く</button>
     </div>
 

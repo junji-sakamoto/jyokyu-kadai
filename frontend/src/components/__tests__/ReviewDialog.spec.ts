@@ -1,4 +1,4 @@
-// S-9 レビューのダイアログ（docs/テスト設計/05_画面の部品.md RV-01〜11。docs/画面設計.md 12.2・13章）
+// S-9 レビューのダイアログ（docs/テスト設計/05_画面の部品.md RV-01〜12。docs/画面設計.md 12.2・13章）
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
@@ -40,9 +40,9 @@ function setup(review: Review | null = null) {
 }
 
 const reviewDialog = () => screen.getByRole('dialog', { name: /レビューを(書く|編集)/ }) as HTMLDialogElement
-const title = () => screen.getByLabelText('書籍名', { exact: false, selector: 'input' })
-const author = () => screen.getByLabelText('著者', { selector: 'input' })
-const body = () => screen.getByLabelText('感想', { exact: false, selector: 'textarea' })
+const title = () => screen.getByRole('textbox', { name: '書籍名' })
+const author = () => screen.getByRole('textbox', { name: '著者' })
+const body = () => screen.getByRole('textbox', { name: '感想' })
 const submit = (name = '投稿する') => screen.getByRole('button', { name })
 /** 押せないボタンを押そうとする（押せないボタンは合図を出さないので、包んだ部品を押す） */
 const pressGuard = (u: ReturnType<typeof userEvent.setup>, name = '投稿する') => u.click(submit(name).parentElement as HTMLElement)
@@ -195,6 +195,19 @@ describe('ReviewDialog', () => {
     await u.click(screen.getByRole('button', { name: 'キャンセル' }))
     expect(onClose).toHaveBeenCalled()
     expect(screen.queryByText('入力した内容を破棄しますか？')).not.toBeInTheDocument()
+  })
+
+  it('RV-12 「必須」の印は読み上げの名前に入れず、必須の状態として伝える（#51）', () => {
+    setup()
+    expect(screen.getByRole('textbox', { name: '書籍名' })).toBeRequired()
+    expect(screen.getByRole('textbox', { name: '感想' })).toBeRequired()
+    expect(screen.getByRole('textbox', { name: '著者' })).not.toBeRequired()
+    // ラジオボタンは、まとまりに必須を付ける（1つずつに付けると、選ぶ前から「無効」と読まれる）
+    expect(screen.getByRole('radiogroup', { name: 'ステータス' })).toBeRequired()
+    expect(screen.getByRole('radiogroup', { name: '星評価' })).toBeRequired()
+    expect(screen.getByRole('radio', { name: '星1つ' })).not.toBeInvalid()
+    // 見た目の印は残す
+    expect(screen.getAllByText('必須')).toHaveLength(4)
   })
 
   it('RV-11 書き換えていたら、「キャンセル」と Esc で破棄を確かめる。「破棄する」で閉じる', async () => {

@@ -11,7 +11,10 @@ const props = defineProps<{
   type?: 'text' | 'email' | 'password'
   autocomplete?: string
   error?: string
-  /** ラベルの横に「必須」と出す（S-9。#49） */
+  /**
+   * 必須の欄（S-9。#49）。ラベルの横に「必須」と出し、入力欄に required を付ける。
+   * 印は読み上げの名前に入れず（「書籍名必須」と続けて読まれるため）、required で「必須」と伝える（#51）
+   */
   required?: boolean
 }>()
 const model = defineModel<string>({ required: true })
@@ -28,7 +31,7 @@ defineExpose({ focus })
 
 <template>
   <div class="field">
-    <label :for="id">{{ label }}<span v-if="required" class="required">必須</span></label>
+    <label :for="id">{{ label }}<span v-if="required" class="required" aria-hidden="true">必須</span></label>
     <input
       :id="id"
       ref="input"
@@ -36,6 +39,7 @@ defineExpose({ focus })
       class="input"
       :type="type ?? 'text'"
       :autocomplete="autocomplete"
+      :required="required || undefined"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="error ? errorId : undefined"
     />
