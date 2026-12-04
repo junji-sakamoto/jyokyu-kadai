@@ -1,4 +1,4 @@
-// S-2 新規登録画面（docs/テスト設計/05_画面の部品.md SV-01〜07）
+// S-2 新規登録画面（docs/テスト設計/05_画面の部品.md SV-01〜08）
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
@@ -66,7 +66,7 @@ describe('SignupView', () => {
     expect(authApi.register).not.toHaveBeenCalled()
   })
 
-  it('SV-01 最初の問題がパスワード（確認）なら、その欄を選ぶ', async () => {
+  it('SV-08 最初の問題がパスワード（確認）なら、その欄を選ぶ', async () => {
     const { u } = await setup()
     await fill(u, { email: 'a@example.com', password: 'password123', confirm: 'password124', username: 'yamada' })
     await u.click(button())
