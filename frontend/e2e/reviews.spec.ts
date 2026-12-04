@@ -324,6 +324,8 @@ test.describe('守り', () => {
     await page.setViewportSize({ width: 375, height: 740 })
     const user = await start(page)
     await postReview(page, { bookTitle: `${user.username} スマホ`, author: 'とても長い著者の名前'.repeat(3), body: 'あ'.repeat(300) })
+    // 切れ目のない英数字の書籍名・著者も、折り返してカードに収める（#63）
+    await postReview(page, { bookTitle: `${user.username}${'abcdefghij'.repeat(6)}`, author: 'Abcdefghij'.repeat(5), body: '長い英数字' })
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(await overflow()).toBeLessThanOrEqual(0)
 
