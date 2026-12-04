@@ -21,11 +21,13 @@ export default defineConfig({
     baseURL: 'http://localhost:5173',
     trace: 'on-first-retry',
   },
-  // 受け入れ条件は Chrome・Edge・Firefox で確かめる（npm run e2e:all-browsers）。GitHub Actions は Chromium だけ
+  // 受け入れ条件は Chrome・Edge・Firefox で確かめる（npm run e2e:all-browsers）。GitHub Actions は Chromium だけ。
+  // Safari は Windows で動かせないので、Playwright の WebKit で代わりに確かめる（非機能要件 1章。#55）
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'msedge', use: { ...devices['Desktop Edge'], channel: 'msedge' } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer: [
     {
