@@ -133,13 +133,23 @@ test.describe('ログインとログアウト', () => {
 })
 
 test.describe('ログインの守り', () => {
-  test('E1-10 Cookie は HttpOnly で、JavaScript から読めない', async ({ page, context }) => {
+  test('E1-10 Cookie は HttpOnly で、JavaScript から読めない', async ({ page, context, browserName }) => {
+    // サーバーが送る Cookie の決まり（どのブラウザでも同じ）
+    const registered = page.waitForResponse((res) => res.url().endsWith('/api/auth/register'))
     await signup(page, newUser())
+    const setCookies = (await (await registered).headersArray()).filter((h) => h.name.toLowerCase() === 'set-cookie')
+    for (const name of ['access_token', 'refresh_token']) {
+      const header = setCookies.find((h) => h.value.startsWith(`${name}=`))?.value ?? ''
+      expect(header).toMatch(/;\s*HttpOnly/i)
+      expect(header).toMatch(/;\s*SameSite=Strict/i)
+    }
+    // ブラウザが残した Cookie。Windows の Playwright の WebKit は SameSite を残せない
+    // （Strict の Cookie を直接入れても None と読める。#55 で確かめた）ので、WebKit では SameSite を見ない
     const cookies = await context.cookies()
     for (const name of ['access_token', 'refresh_token']) {
       const cookie = cookies.find((c) => c.name === name)
       expect(cookie?.httpOnly).toBe(true)
-      expect(cookie?.sameSite).toBe('Strict')
+      if (browserName !== 'webkit') expect(cookie?.sameSite).toBe('Strict')
     }
     expect(await page.evaluate(() => document.cookie)).not.toContain('token')
   })
