@@ -1,0 +1,73 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { ReadingStatus } from './reading-status.js';
+import type { ReviewCursor } from './review-cursor.js';
+
+/** レビューと一緒に読む、書いた人の項目（画面に返す分だけ） */
+const WITH_USER = { user: { select: { id: true, username: true, displayName: true } } } as const;
+
+/** 書いた人の付いたレビュー */
+export type ReviewWithUser = Prisma.ReviewGetPayload<{ include: typeof WITH_USER }>;
+
+/** 投稿・修正で書く項目 */
+export interface ReviewContent {
+  bookTitle: string;
+  author: string | null;
+  rating: number;
+  status: ReadingStatus;
+  body: string;
+  finishedAt: Date | null;
+}
+
+/**
+ * reviews の読み書き（docs/データ設計.md 2.3、4章）。
+ * 書いた人かどうかの確かめはサービスで行う。消すときだけは、書いた人を条件に入れて1つの文で消す。
+ */
+@Injectable()
+export class ReviewsRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * タイムライン（キーセット方式。データ設計 4.1）。新しい順に limit 件まで。
+   * 続きの印があれば、その1件より古いもの：created_at < ? OR (created_at = ? AND id < ?)
+   */
+  findPage(cursor: ReviewCursor | null, limit: number): Promise<ReviewWithUser[]> {
+    return this.prisma.review.findMany({
+      where: cursor
+        ? { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] }
+        : {},
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+      include: WITH_USER,
+    });
+  }
+
+  findById(id: bigint): Promise<ReviewWithUser | null> {
+    return this.prisma.review.findUnique({ where: { id }, include: WITH_USER });
+  }
+
+  /** 作る。投稿した日時と読了の日時をそろえるため、createdAt はサービスが渡す */
+  create(userId: bigint, content: ReviewContent, createdAt: Date): Promise<ReviewWithUser> {
+    return this.prisma.review.create({ data: { ...content, userId, createdAt }, include: WITH_USER });
+  }
+
+  /**
+   * 直す（修正とステータスの変更）。ステータスと読了の日時は1つの UPDATE で変わる（データ設計 4.4）。
+   * 確かめたあとで消されていたら null
+   */
+  async update(id: bigint, data: Partial<ReviewContent> & { editedAt: Date }): Promise<ReviewWithUser | null> {
+    try {
+      return await this.prisma.review.update({ where: { id }, data, include: WITH_USER });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return null;
+      throw error;
+    }
+  }
+
+  /** 書いた人のレビューなら消して true。ないか他人のものなら false（データ設計 4.3。返信などは連鎖で消える） */
+  async deleteOwn(id: bigint, userId: bigint): Promise<boolean> {
+    const { count } = await this.prisma.review.deleteMany({ where: { id, userId } });
+    return count > 0;
+  }
+}

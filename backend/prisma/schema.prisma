@@ -25,8 +25,40 @@ model User {
   createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
   refreshTokens RefreshToken[]
+  reviews       Review[]
 
   @@map("users")
+}
+
+/// 読書のステータス（データ設計 2.3）
+enum ReadingStatus {
+  READING
+  FINISHED
+}
+
+/// 読書レビュー（データ設計 2.3）。CHECK 制約2つ（星評価は1〜5、読了なら読了の日時がある）は、
+/// schema.prisma に書けないので、移行の SQL に手で書き足した（#40）
+model Review {
+  id           BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  userId       BigInt        @map("user_id") @db.UnsignedBigInt
+  bookTitle    String        @map("book_title") @db.VarChar(100)
+  author       String?       @db.VarChar(50)
+  rating       Int           @db.UnsignedTinyInt
+  status       ReadingStatus @default(READING)
+  body         String        @db.Text
+  imageKey     String?       @unique @map("image_key") @db.VarChar(255)
+  helpfulCount Int           @default(0) @map("helpful_count") @db.UnsignedInt
+  replyCount   Int           @default(0) @map("reply_count") @db.UnsignedInt
+  finishedAt   DateTime?     @map("finished_at") @db.DateTime(3)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  editedAt     DateTime?     @map("edited_at") @db.DateTime(3)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // データ設計 3章：タイムライン「全体」、「フォロー中」とプロフィール、本棚
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, status, finishedAt(sort: Desc), id(sort: Desc)])
+  @@map("reviews")
 }
 
 /// ログインのリフレッシュトークン（データ設計 2.7）。トークンそのものではなく SHA-256 のハッシュを持つ。
