@@ -10,6 +10,7 @@ import ReplyList from '@/components/ReplyList.vue'
 import ReviewDialog from '@/components/ReviewDialog.vue'
 import ReviewItem from '@/components/ReviewItem.vue'
 import { useReviewActions } from '@/composables/useReviewActions'
+import { useToastStore } from '@/stores/toast'
 
 /**
  * S-4 レビュー詳細（docs/画面設計.md 8章、docs/機能定義書/02_読書レビューとタイムライン.md 4.5）。
@@ -62,6 +63,17 @@ function setReplyCount(replyCount: number): void {
   if (review.value) review.value = { ...review.value, replyCount }
 }
 
+const toast = useToastStore()
+
+/**
+ * 返信を消そうとしたら、もうなかった（#69）。レビュー詳細を読み直し、一覧と返信数を今の状態にする。
+ * レビューごと消されていれば、読み直した結果が「このレビューは見つかりません」になる（機能定義書 04 5章）
+ */
+async function onReplyStale(): Promise<void> {
+  await load()
+  if (state.value === 'ready') toast.show('この返信はすでに削除されています', true)
+}
+
 const replyList = useTemplateRef<InstanceType<typeof ReplyList>>('replyList')
 
 /** 返信できたら、一覧の一番下に足し、返信数を合わせる（UC-8 の4） */
@@ -101,6 +113,7 @@ watch(() => props.id, load, { immediate: true })
         :review-id="review.id"
         @count="setReplyCount"
         @gone="showNotFound"
+        @stale="onReplyStale"
       />
     </template>
     <ReviewDialog

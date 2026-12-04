@@ -20,9 +20,11 @@ const toast = useToastStore()
 const optimistic = ref<HelpfulState | null>(null)
 
 const shown = computed<HelpfulState>(() => optimistic.value ?? { helpfulCount: props.count, helpfulByMe: props.byMe })
-const label = computed(() =>
-  shown.value.helpfulByMe ? `参考になったを取り消す ${shown.value.helpfulCount}件` : `参考になった ${shown.value.helpfulCount}件`,
-)
+/**
+ * 読み上げの名前は、付けても付けなくても同じにする。付けたかは aria-pressed で伝える
+ * （押した状態で切りかわるボタンは名前を変えない。WAI-ARIA の書き方の手本。#69）
+ */
+const label = computed(() => `参考になった ${shown.value.helpfulCount}件`)
 
 async function toggle(): Promise<void> {
   if (optimistic.value) return

@@ -306,7 +306,7 @@ describe('HomeView（タイムライン）', () => {
     await waitFor(() => expect(titles()).toHaveLength(3))
 
     await user.click(within(item('本2')).getByRole('button', { name: '参考になった 0件' }))
-    await waitFor(() => expect(within(item('本2')).getByRole('button', { name: '参考になったを取り消す 2件' })).toBeInTheDocument())
+    await waitFor(() => expect(within(item('本2')).getByRole('button', { name: '参考になった 2件' })).toBeInTheDocument())
     expect(within(item('本3')).getByRole('button', { name: '参考になった 0件' })).toBeInTheDocument()
     expect(titles()).toEqual(['『本3』', '『本2』', '『本1』'])
 

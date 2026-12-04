@@ -83,7 +83,7 @@ test.describe('参考になった', () => {
     await expect(helpfulButton(b.page)).toHaveAttribute('aria-pressed', 'false')
 
     await toggleHelpful(b.page)
-    await expect(helpfulButton(b.page)).toHaveAccessibleName('参考になったを取り消す 1件')
+    await expect(helpfulButton(b.page)).toHaveAccessibleName('参考になった 1件')
     await expect(helpfulButton(b.page)).toHaveAttribute('aria-pressed', 'true')
     await expect(helpfulButton(b.page)).toHaveClass(/\bon\b/)
 
@@ -137,10 +137,11 @@ test.describe('参考になった', () => {
     await openDetail(b.page, id, title)
     await toggleHelpful(b.page)
     await toggleHelpful(c.page)
-    await expect(helpfulButton(c.page)).toHaveAccessibleName('参考になったを取り消す 2件')
+    await expect(helpfulButton(c.page)).toHaveAccessibleName('参考になった 2件')
+    await expect(helpfulButton(c.page)).toHaveAttribute('aria-pressed', 'true')
 
     await b.page.reload()
-    await expect(helpfulButton(b.page)).toHaveAccessibleName('参考になったを取り消す 2件')
+    await expect(helpfulButton(b.page)).toHaveAccessibleName('参考になった 2件')
     await expect(helpfulButton(b.page)).toHaveAttribute('aria-pressed', 'true')
     // Aさんは付けていないので、数だけ
     await openDetail(page, id, title)
@@ -149,8 +150,10 @@ test.describe('参考になった', () => {
     // Cさんが取り消すと、Bさんの画面でも読み込み直すと1（Bさんは付けたまま）
     await toggleHelpful(c.page)
     await expect(helpfulButton(c.page)).toHaveAccessibleName('参考になった 1件')
+    await expect(helpfulButton(c.page)).toHaveAttribute('aria-pressed', 'false')
     await b.page.reload()
-    await expect(helpfulButton(b.page)).toHaveAccessibleName('参考になったを取り消す 1件')
+    await expect(helpfulButton(b.page)).toHaveAccessibleName('参考になった 1件')
+    await expect(helpfulButton(b.page)).toHaveAttribute('aria-pressed', 'true')
     await b.context.close()
     await c.context.close()
   })
@@ -243,7 +246,8 @@ test.describe('レビューと数', () => {
     const ctx = await setup(page, browser)
     await openDetail(ctx.b.page, ctx.id, ctx.title)
     await toggleHelpful(ctx.b.page)
-    await expect(helpfulButton(ctx.b.page)).toHaveAccessibleName('参考になったを取り消す 1件')
+    await expect(helpfulButton(ctx.b.page)).toHaveAccessibleName('参考になった 1件')
+    await expect(helpfulButton(ctx.b.page)).toHaveAttribute('aria-pressed', 'true')
     await reply(ctx.b.page, 'Bさんの返信')
     return ctx
   }
@@ -269,10 +273,12 @@ test.describe('レビューと数', () => {
     const { title, id, b } = await withReactions(page, browser)
     await b.page.goto('/')
     const item = await findOnTimeline(b.page, title)
-    await expect(item.getByRole('button', { name: /参考になった/ })).toHaveAccessibleName('参考になったを取り消す 1件')
+    await expect(item.getByRole('button', { name: /参考になった/ })).toHaveAccessibleName('参考になった 1件')
+    await expect(item.getByRole('button', { name: /参考になった/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(item.getByRole('link', { name: '返信 1件' })).toBeVisible()
     await openDetail(b.page, id, title)
-    await expect(helpfulButton(b.page)).toHaveAccessibleName('参考になったを取り消す 1件')
+    await expect(helpfulButton(b.page)).toHaveAccessibleName('参考になった 1件')
+    await expect(helpfulButton(b.page)).toHaveAttribute('aria-pressed', 'true')
     await expect(replyCountLabel(b.page, 1)).toBeVisible()
     await expect(replies(b.page)).toHaveCount(1)
     await b.context.close()
@@ -307,7 +313,8 @@ test.describe('キーボードとアクセシビリティ', () => {
     await openDetail(c.page, id, title)
     await helpfulButton(c.page).focus()
     await toggleHelpful(c.page, () => c.page.keyboard.press('Enter'))
-    await expect(helpfulButton(c.page)).toHaveAccessibleName('参考になったを取り消す 1件')
+    await expect(helpfulButton(c.page)).toHaveAccessibleName('参考になった 1件')
+    await expect(helpfulButton(c.page)).toHaveAttribute('aria-pressed', 'true')
     await expect(helpfulButton(c.page)).toBeFocused()
 
     await replyBox(c.page).focus()

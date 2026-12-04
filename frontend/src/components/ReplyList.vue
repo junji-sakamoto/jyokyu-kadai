@@ -16,7 +16,7 @@ import { formatDateTime, formatRelative } from '@/utils/datetime'
  * 後の段階で足すもの：表示名を押して S-5 を開く（段階5）
  */
 const props = defineProps<{ reviewId: string }>()
-const emit = defineEmits<{ count: [replyCount: number]; gone: [] }>()
+const emit = defineEmits<{ count: [replyCount: number]; gone: []; stale: [] }>()
 
 const auth = useAuthStore()
 const confirm = useConfirmStore()
@@ -115,7 +115,13 @@ async function remove(reply: Reply): Promise<void> {
     emit('count', replyCount)
     toast.show('返信を削除しました')
     void focusAfterRemoval(index)
-  } catch {
+  } catch (error) {
+    // 404：返信がほかで消されていたか、レビューごと消されていた。もう一度試しても消せないので、
+    // 親に知らせてレビュー詳細を読み直してもらう（機能定義書 04 5章。#69）
+    if (error instanceof ApiError && error.status === 404) {
+      emit('stale')
+      return
+    }
     toast.show('削除できませんでした。もう一度お試しください', true)
   } finally {
     pending.delete(reply.id)
