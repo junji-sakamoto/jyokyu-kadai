@@ -166,7 +166,7 @@ describe('ReviewItem', () => {
     await waitFor(() => expect(emitted()['helpful-change']).toEqual([[others, { helpfulCount: 4, helpfulByMe: true }]]))
 
     await rerender({ review: { ...others, helpfulCount: 4, helpfulByMe: true } })
-    await u.click(screen.getByRole('button', { name: '参考になったを取り消す 4件' }))
+    await u.click(screen.getByRole('button', { name: '参考になった 4件' }))
     await waitFor(() => expect(emitted().gone).toHaveLength(1))
   })
 })

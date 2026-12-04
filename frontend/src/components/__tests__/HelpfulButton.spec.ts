@@ -43,7 +43,7 @@ describe('HelpfulButton', () => {
     vi.resetAllMocks()
   })
 
-  it('HB-01 付けていなければ枠だけで「参考になった N件」、付けていれば塗りつぶして「参考になったを取り消す N件」。0件でも「0」', async () => {
+  it('HB-01 名前はいつも「参考になった N件」。付けていなければ枠だけ、付けていれば塗りつぶして押された状態（aria-pressed）。0件でも「0」', async () => {
     const { rerender } = setup({ count: 0, byMe: false })
     expect(button()).toHaveAccessibleName('参考になった 0件')
     expect(button()).toHaveAttribute('aria-pressed', 'false')
@@ -51,7 +51,7 @@ describe('HelpfulButton', () => {
     expect(button()).toHaveTextContent('参考になった 0')
 
     await rerender({ reviewId: '7', count: 4, byMe: true })
-    expect(button()).toHaveAccessibleName('参考になったを取り消す 4件')
+    expect(button()).toHaveAccessibleName('参考になった 4件')
     expect(button()).toHaveAttribute('aria-pressed', 'true')
     expect(button()).toHaveClass('on')
   })
@@ -62,14 +62,15 @@ describe('HelpfulButton', () => {
     const { user, emitted, onUpdate } = setup({ count: 3, byMe: false })
     await user.click(button())
     expect(helpfulsApi.markHelpful).toHaveBeenCalledWith('7')
-    expect(button()).toHaveAccessibleName('参考になったを取り消す 4件')
+    expect(button()).toHaveAccessibleName('参考になった 4件')
     expect(button()).toHaveAttribute('aria-pressed', 'true')
 
     // ほかの人も同じころに付けていて、サーバーの数は5
     reply.resolve({ helpfulCount: 5, helpfulByMe: true })
     await waitFor(() => expect(emitted().update).toEqual([[{ helpfulCount: 5, helpfulByMe: true }]]))
     await onUpdate()
-    expect(button()).toHaveAccessibleName('参考になったを取り消す 5件')
+    expect(button()).toHaveAccessibleName('参考になった 5件')
+    expect(button()).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('HB-03 付けているときに押すと、取り消して数を1減らす', async () => {
@@ -95,7 +96,8 @@ describe('HelpfulButton', () => {
     await user.click(button())
     expect(helpfulsApi.markHelpful).toHaveBeenCalledTimes(1)
     expect(helpfulsApi.unmarkHelpful).not.toHaveBeenCalled()
-    expect(button()).toHaveAccessibleName('参考になったを取り消す 4件')
+    expect(button()).toHaveAccessibleName('参考になった 4件')
+    expect(button()).toHaveAttribute('aria-pressed', 'true')
     expect(button()).toHaveFocus()
 
     reply.resolve({ helpfulCount: 4, helpfulByMe: true })
@@ -118,7 +120,8 @@ describe('HelpfulButton', () => {
     await rerender({ reviewId: '7', count: 4, byMe: true })
     await user.click(button())
     await waitFor(() => expect(useToastStore().message).toBe('参考になったを取り消せませんでした。もう一度お試しください'))
-    expect(button()).toHaveAccessibleName('参考になったを取り消す 4件')
+    expect(button()).toHaveAccessibleName('参考になった 4件')
+    expect(button()).toHaveAttribute('aria-pressed', 'true')
     expect(emitted().update).toBeUndefined()
   })
 

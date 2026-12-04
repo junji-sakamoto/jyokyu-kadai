@@ -165,9 +165,9 @@ describe('ReviewDetailView（レビュー詳細）', () => {
     vi.mocked(helpfulsApi.unmarkHelpful).mockRejectedValue(new ApiError({ status: 404, code: 'NOT_FOUND', detail: '見つかりません' }))
     const { user } = await setup(['/reviews/7'])
     await user.click(await screen.findByRole('button', { name: '参考になった 2件' }))
-    expect(await screen.findByRole('button', { name: '参考になったを取り消す 3件' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '参考になった 3件' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: '参考になったを取り消す 3件' }))
+    await user.click(screen.getByRole('button', { name: '参考になった 3件' }))
     expect(await screen.findByRole('heading', { name: 'このレビューは見つかりません' })).toBeInTheDocument()
     expect(useToastStore().message).toBe('このレビューは削除されました')
   })
@@ -205,6 +205,42 @@ describe('ReviewDetailView（レビュー詳細）', () => {
 
     await user.type(screen.getByRole('textbox', { name: '返信を入力' }), 'もう1つ')
     await user.click(screen.getByRole('button', { name: '返信' }))
+    expect(await screen.findByRole('heading', { name: 'このレビューは見つかりません' })).toBeInTheDocument()
+  })
+
+  it('RD-11 消そうとした返信がもうなければ（404）、読み直して一覧と数を今の状態にする。レビューごと消されていたら「見つかりません」（#69）', async () => {
+    const reply = (id: string, body: string) => ({
+      id,
+      reviewId: '7',
+      user: { id: '1', username: 'yamada', displayName: '山田' },
+      body,
+      createdAt: '2026-12-04T00:00:00.000Z',
+    })
+    const notFound = new ApiError({ status: 404, code: 'NOT_FOUND', detail: '見つかりません' })
+    vi.mocked(reviewsApi.fetchReview)
+      .mockResolvedValueOnce(review({ replyCount: 2 }))
+      .mockResolvedValueOnce(review({ replyCount: 1 }))
+      .mockRejectedValueOnce(notFound)
+    vi.mocked(repliesApi.fetchReplies)
+      .mockResolvedValueOnce({ items: [reply('1', '返信A'), reply('2', '返信B')], nextCursor: null })
+      .mockResolvedValueOnce({ items: [reply('2', '返信B')], nextCursor: null })
+    vi.mocked(repliesApi.deleteReply).mockRejectedValue(notFound)
+    const { user } = await setup(['/reviews/7'])
+    const remove = async (body: string) => {
+      await user.click(within(screen.getByText(body).closest('article') as HTMLElement).getByRole('button', { name: '削除' }))
+      await user.click(within(screen.getByRole('dialog', { name: 'この返信を削除しますか？ 元に戻せません。' })).getByRole('button', { name: '削除する' }))
+    }
+
+    // 返信Aは、ほかの窓で消してあった
+    await screen.findByText('返信A')
+    await remove('返信A')
+    await waitFor(() => expect(useToastStore().message).toBe('この返信はすでに削除されています'))
+    expect(await screen.findByLabelText('返信 1件')).toBeInTheDocument()
+    expect(await screen.findByText('返信B')).toBeInTheDocument()
+    expect(screen.queryByText('返信A')).not.toBeInTheDocument()
+
+    // レビューごと消されていた
+    await remove('返信B')
     expect(await screen.findByRole('heading', { name: 'このレビューは見つかりません' })).toBeInTheDocument()
   })
 })

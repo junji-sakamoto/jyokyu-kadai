@@ -152,6 +152,18 @@ describe('ReplyList', () => {
     expect(useToastStore().message).toBe('返信を削除しました')
   })
 
+  it('RL-08 消そうとした返信がもうなければ（404）、「もう一度お試しください」は出さず、親に読み直しを頼む（#69）', async () => {
+    vi.mocked(repliesApi.fetchReplies).mockResolvedValue(page([reply(1)]))
+    vi.mocked(repliesApi.deleteReply).mockRejectedValue(new ApiError({ status: 404, code: 'NOT_FOUND', detail: '見つかりません' }))
+    const { u, emitted } = setup()
+    await waitFor(() => expect(bodies()).toHaveLength(1))
+    await u.click(within(item('返信1')).getByRole('button', { name: '削除' }))
+    await u.click(within(confirmDialog()).getByRole('button', { name: '削除する' }))
+    await waitFor(() => expect(emitted().stale).toHaveLength(1))
+    expect(useToastStore().message).not.toBe('削除できませんでした。もう一度お試しください')
+    expect(emitted().count).toBeUndefined()
+  })
+
   it('RL-06 消したら次の返信へフォーカスを移す。最後なら1つ前、1件もなくなったら入力欄へ', async () => {
     vi.mocked(repliesApi.fetchReplies).mockResolvedValue(page([reply(1), reply(2), reply(3)]))
     vi.mocked(repliesApi.deleteReply).mockResolvedValue({ replyCount: 0 })
