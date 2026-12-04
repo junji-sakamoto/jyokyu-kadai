@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, type ValidationArguments } from 'class-validator';
+import { Equals, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, type ValidationArguments } from 'class-validator';
 import { countChars, MaxChars } from '../../common/validation/max-chars.decorator.js';
 import { READING_STATUSES, type ReadingStatus } from '../reading-status.js';
 
@@ -8,7 +8,8 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 
 /**
  * レビューを投稿・修正するときに受け取るもの（docs/機能定義書/02_読書レビューとタイムライン.md 4.1）。
- * multipart/form-data で届くので、どの項目も文字列で届く（星評価は数に直す）。写真は段階4で足す。
+ * multipart/form-data で届くので、どの項目も文字列で届く（星評価は数に直す）。
+ * 写真のファイル（photo）は、ここではなく窓口の FileInterceptor で受け取る（docs/機能定義書/05_写真.md 7章）。
  * 文言は、画面と同じ（docs/画面設計.md 13章）。
  *
  * class-validator は、下に書いたルールから順に確かめ、最初の1つだけを返す（register.dto.ts と同じ）。
@@ -50,4 +51,11 @@ export class ReviewInputDto {
   @IsNotEmpty({ message: '感想を入力してください' })
   @IsString({ message: '感想を入力してください' })
   body!: string;
+
+  @ApiPropertyOptional({ enum: ['true'], description: '修正で写真を外すときだけ true を送る（機能定義書 05 4.3）' })
+  // 文字の 'true' だけを true に直す。それ以外（'false' など）はそのままにして、下で断る
+  @Transform(({ value }: { value: unknown }) => (value === 'true' ? true : value))
+  @Equals(true, { message: '写真を外すときは true を送ってください' })
+  @IsOptional()
+  removePhoto?: true;
 }

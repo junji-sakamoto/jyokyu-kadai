@@ -152,9 +152,9 @@ describe('読書レビューとタイムライン (e2e)', () => {
       expect(res.body.errors.userId).toEqual(['知らない項目です']);
     });
 
-    it('AR-08 ファイルは、まだ受け取らない（写真は段階4）', async () => {
+    it('AR-08 photo 以外の名前のファイルは受け取らない（写真は test/photos.e2e-spec.ts。#71）', async () => {
       await withFields(request(server()).post('/api/reviews').set('Origin', TEST_ORIGIN).set('Cookie', alice), valid)
-        .attach('photo', Buffer.from('x'), 'a.jpg')
+        .attach('image', Buffer.from('x'), 'a.jpg')
         .expect(400);
     });
 

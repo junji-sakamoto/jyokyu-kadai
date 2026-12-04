@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AppException } from '../common/errors/app.exception.js';
+import { PhotosService } from '../photos/photos.service.js';
 import type { ReviewInputDto } from './dto/review-input.dto.js';
 import type { ReadingStatus } from './reading-status.js';
 import { decodeCursor, encodeCursor } from './review-cursor.js';
@@ -19,7 +20,10 @@ export interface ReviewPage {
  */
 @Injectable()
 export class ReviewsService {
-  constructor(private readonly reviews: ReviewsRepository) {}
+  constructor(
+    private readonly reviews: ReviewsRepository,
+    private readonly photos: PhotosService,
+  ) {}
 
   /** F-24、F-25 タイムライン「全体」。1件多く読み、続きがあるかを知る。viewerId は見ている人（helpfulByMe のため） */
   async list(viewerId: bigint, cursorText?: string): Promise<ReviewPage> {
@@ -38,17 +42,36 @@ export class ReviewsService {
     return review;
   }
 
-  /** F-21 投稿。書いた人は、送られてきた値ではなくログインしている人。読了なら、読了の日時は投稿した日時と同じ（4.1） */
-  create(userId: bigint, input: ReviewInputDto): Promise<ReviewWithUser> {
+  /**
+   * F-21 投稿。書いた人は、送られてきた値ではなくログインしている人。読了なら、読了の日時は投稿した日時と同じ（4.1）。
+   * 写真があれば、先に S3 に保存してからレビューを保存する。レビューを保存できなければ、置いた写真を消す（機能定義書 05 4.1）
+   */
+  async create(userId: bigint, input: ReviewInputDto, photo?: Uint8Array): Promise<ReviewWithUser> {
+    // 外す写真はまだないので、removePhoto は修正のときだけ受け付ける
+    if (input.removePhoto) throw new AppException('BAD_REQUEST');
     const now = new Date();
-    return this.reviews.create(userId, { ...this.contentOf(input), finishedAt: input.status === 'FINISHED' ? now : null }, now);
+    const imageKey = photo ? await this.photos.save(photo, now) : null;
+    return this.withPhotoUndo(imageKey, () =>
+      this.reviews.create(userId, { ...this.contentOf(input), finishedAt: input.status === 'FINISHED' ? now : null, imageKey }, now),
+    );
   }
 
-  /** F-27 修正。edited_at を今にする（4.6） */
-  async update(userId: bigint, id: bigint, input: ReviewInputDto): Promise<ReviewWithUser> {
+  /**
+   * F-27 修正。edited_at を今にする（4.6）。写真は、送られてきたものに差しかえるか、removePhoto で外す（機能定義書 05 4.3）。
+   * どちらも、データベースを変えられたあとで、古い写真を S3 から消す（先に消すと、変えられなかったときに写真のないレビューが残る）
+   */
+  async update(userId: bigint, id: bigint, input: ReviewInputDto, photo?: Uint8Array): Promise<ReviewWithUser> {
+    if (photo && input.removePhoto) throw new AppException('BAD_REQUEST');
     const review = await this.findOwn(userId, id);
     const now = new Date();
-    return this.save(id, { ...this.contentOf(input), finishedAt: finishedAtFor(review, input.status, now), editedAt: now });
+    const newKey = photo ? await this.photos.save(photo, now) : null;
+    // 写真を変えないときは undefined にして、image_key に触らない
+    const imageKey = newKey ?? (input.removePhoto ? null : undefined);
+    const updated = await this.withPhotoUndo(newKey, () =>
+      this.save(id, { ...this.contentOf(input), finishedAt: finishedAtFor(review, input.status, now), editedAt: now, imageKey }),
+    );
+    if (imageKey !== undefined && review.imageKey) await this.photos.remove(review.imageKey);
+    return updated;
   }
 
   /**
@@ -68,9 +91,11 @@ export class ReviewsService {
     return updated;
   }
 
-  /** F-29 削除（写真の削除は段階4で足す。4.8） */
+  /** F-29 削除（4.8）。データベースから消せたあとで、S3 の写真を消す（データ設計 4.3） */
   async delete(userId: bigint, id: bigint): Promise<void> {
+    const review = await this.findOwn(userId, id);
     if (!(await this.reviews.deleteOwn(id, userId))) throw new AppException('NOT_FOUND');
+    if (review.imageKey) await this.photos.remove(review.imageKey);
   }
 
   private async findOwn(userId: bigint, id: bigint): Promise<ReviewWithUser> {
@@ -84,6 +109,16 @@ export class ReviewsService {
     const updated = await this.reviews.update(id, data);
     if (!updated) throw new AppException('NOT_FOUND');
     return updated;
+  }
+
+  /** レビューを保存する。失敗したら、先に S3 に置いた写真（key）を消してから、エラーをそのまま投げる（機能定義書 05 4.6） */
+  private async withPhotoUndo(key: string | null, write: () => Promise<ReviewWithUser>): Promise<ReviewWithUser> {
+    try {
+      return await write();
+    } catch (error) {
+      if (key) await this.photos.remove(key);
+      throw error;
+    }
   }
 
   private contentOf(input: ReviewInputDto) {

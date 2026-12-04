@@ -5,7 +5,7 @@ import type { ReviewForViewer, ReviewWithUser } from './reviews.repository.js';
 /**
  * 画面に返すレビューの形（docs/機能定義書/02_読書レビューとタイムライン.md 7章）。
  * - ID は文字列、日時は世界標準時の ISO 8601 の文字列（データ設計 2.1）
- * - 写真は段階4で作る。それまでは photoUrl は null（#40）
+ * - photoUrl：写真を見せる期限付きの URL（1時間）。写真がなければ null（機能定義書 05 4.4。#71）
  * - helpfulByMe：見ている人が「参考になった」を付けたか（#59）。投稿・修正・ステータスの変更は自分のレビューで、
  *   自分のレビューには付けられない（機能定義書 03 2章）ので、いつも false になる
  */
@@ -32,7 +32,8 @@ export interface ReviewPageResponse {
   nextCursor: string | null;
 }
 
-export function toReviewResponse(review: ReviewWithUser | ReviewForViewer): ReviewResponse {
+/** photoUrl は、PhotosService.urlFor で作ったものを渡す */
+export function toReviewResponse(review: ReviewWithUser | ReviewForViewer, photoUrl: string | null): ReviewResponse {
   return {
     id: review.id.toString(),
     user: toUserResponse(review.user),
@@ -41,7 +42,7 @@ export function toReviewResponse(review: ReviewWithUser | ReviewForViewer): Revi
     rating: review.rating,
     status: review.status,
     body: review.body,
-    photoUrl: null,
+    photoUrl,
     helpfulCount: review.helpfulCount,
     helpfulByMe: 'helpfulByMe' in review && review.helpfulByMe,
     replyCount: review.replyCount,
