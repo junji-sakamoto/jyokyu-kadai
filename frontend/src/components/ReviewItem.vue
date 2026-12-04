@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Review } from '@/api/reviews'
+import { useAuthStore } from '@/stores/auth'
 import { formatDate, formatDateTime, formatFullDate, formatRelative } from '@/utils/datetime'
 
 /**
@@ -9,9 +10,20 @@ import { formatDate, formatDateTime, formatFullDate, formatRelative } from '@/ut
  * detail：S-4 の形（書籍名は見出し、日時は正確な形、感想は全文）
  *
  * 後の段階で足すもの：写真（段階4）、「参考になった」のボタン（段階3。今は数だけ）、
- * 書いた人を押して S-5 を開く（段階5）、自分のレビューのボタン（段階2の③）
+ * 書いた人を押して S-5 を開く（段階5）
+ *
+ * 自分のレビューにだけ「読了にする／読書中に戻す」「編集」「削除」を出し、押したことを親に知らせる（#49）。
+ * busy：送っているあいだは、そのボタンを押せなくする
  */
-const props = withDefaults(defineProps<{ review: Review; detail?: boolean }>(), { detail: false })
+const props = withDefaults(defineProps<{ review: Review; detail?: boolean; busy?: boolean }>(), {
+  detail: false,
+  busy: false,
+})
+const emit = defineEmits<{ 'toggle-status': [review: Review]; edit: [review: Review]; remove: [review: Review] }>()
+
+const auth = useAuthStore()
+/** 画面で隠すだけ。直す・消すをしてよいかは、サーバーが必ず確かめる（機能定義書 02 4.9） */
+const isMine = computed(() => auth.user?.id === props.review.user.id)
 
 const detailLink = computed(() => ({ name: 'review', params: { id: props.review.id } }))
 const createdText = computed(() =>
@@ -88,6 +100,13 @@ onBeforeUnmount(() => observer?.disconnect())
       <RouterLink v-else :to="detailLink" class="action" :aria-label="`返信 ${review.replyCount}件`">
         <span aria-hidden="true">💬</span> {{ review.replyCount }}
       </RouterLink>
+      <div v-if="isMine" class="owner-buttons">
+        <button type="button" class="button button-small" :disabled="busy" @click="emit('toggle-status', review)">
+          {{ review.status === 'READING' ? '読了にする' : '読書中に戻す' }}
+        </button>
+        <button type="button" class="button button-small" :disabled="busy" @click="emit('edit', review)">編集</button>
+        <button type="button" class="button button-small text-danger" :disabled="busy" @click="emit('remove', review)">削除</button>
+      </div>
     </div>
   </article>
 </template>

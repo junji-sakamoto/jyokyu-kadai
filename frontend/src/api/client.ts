@@ -80,12 +80,15 @@ function refreshOnce(): Promise<boolean> {
 }
 
 async function send(method: Method, path: string, body: unknown): Promise<Response> {
+  // FormData（multipart/form-data。レビューの投稿と修正）は、そのまま送る。
+  // Content-Type は、区切りの文字（boundary）を入れてブラウザが付けるので、ここでは付けない（#49）
+  const isForm = body instanceof FormData
   try {
     return await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || isForm ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError({

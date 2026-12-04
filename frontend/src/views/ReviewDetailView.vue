@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import { fetchReview, type Review } from '@/api/reviews'
 import BackLink from '@/components/BackLink.vue'
+import ReviewDialog from '@/components/ReviewDialog.vue'
 import ReviewItem from '@/components/ReviewItem.vue'
+import { useReviewActions } from '@/composables/useReviewActions'
 
 /**
  * S-4 レビュー詳細（docs/画面設計.md 8章、docs/機能定義書/02_読書レビューとタイムライン.md 4.5）。
- * 感想は全文、日時は正確な形で出す。返信の入力欄と一覧は段階3で足す
+ * 感想は全文、日時は正確な形で出す。返信の入力欄と一覧は段階3で足す。
+ * 自分のレビューなら、直す・ステータスを変える・消すができる。消したらタイムラインへ移る（#49）
  */
 const props = defineProps<{ id: string }>()
 
@@ -25,6 +29,16 @@ async function load(): Promise<void> {
   }
 }
 
+const router = useRouter()
+const actions = useReviewActions({
+  replaced: (updated) => {
+    review.value = updated
+  },
+  removed: () => {
+    void router.push({ name: 'home' })
+  },
+})
+
 // 同じ画面のまま、別のレビューへ移ったときも読み直す
 watch(() => props.id, load, { immediate: true })
 </script>
@@ -38,6 +52,20 @@ watch(() => props.id, load, { immediate: true })
       <p>レビューを読み込めませんでした</p>
       <button type="button" class="button" @click="load">再読み込み</button>
     </div>
-    <ReviewItem v-else-if="review" :review="review" detail />
+    <ReviewItem
+      v-else-if="review"
+      :review="review"
+      detail
+      :busy="actions.pending.has(review.id)"
+      @toggle-status="actions.toggleStatus"
+      @edit="actions.openEdit"
+      @remove="actions.remove"
+    />
+    <ReviewDialog
+      v-if="actions.dialog.value"
+      :review="actions.dialog.value.review"
+      @saved="actions.onSaved"
+      @close="actions.closeDialog"
+    />
   </section>
 </template>

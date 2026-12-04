@@ -1,0 +1,228 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { ApiError } from '@/api/client'
+import { createReview, updateReview, type ReadingStatus, type Review, type ReviewInput } from '@/api/reviews'
+import GuardedButton from '@/components/GuardedButton.vue'
+import StarInput from '@/components/StarInput.vue'
+import TextField from '@/components/TextField.vue'
+import { useConfirmStore } from '@/stores/confirm'
+import { useToastStore } from '@/stores/toast'
+import { countChars } from '@/utils/text'
+import { BODY_MAX, BODY_WARN, validateReview, type ReviewErrors, type ReviewForm } from '@/validation/review'
+
+/**
+ * S-9 レビューのダイアログ（docs/画面設計.md 12.2）。
+ * review を渡すと編集の形、渡さないと作る形で開く。親が v-if で置くと開き、閉じたら close を知らせる。
+ * 投稿・保存できたら saved で、サーバーが返したレビューを知らせる。写真の欄は段階4で足す
+ */
+const props = defineProps<{ review?: Review | null }>()
+const emit = defineEmits<{ saved: [review: Review]; close: [] }>()
+
+const confirm = useConfirmStore()
+const toast = useToastStore()
+
+const editing = computed(() => Boolean(props.review))
+
+function initialForm(): ReviewForm {
+  const r = props.review
+  return r
+    ? { bookTitle: r.bookTitle, author: r.author ?? '', status: r.status, rating: r.rating, body: r.body }
+    : { bookTitle: '', author: '', status: 'READING', rating: 0, body: '' }
+}
+
+const initial = initialForm()
+const form = reactive<ReviewForm>(initialForm())
+const errors = ref<ReviewErrors>({})
+/** 押そうとしたあとは、直すたびに文言を出し直す */
+const showErrors = ref(false)
+const formError = ref('')
+const submitting = ref(false)
+
+/** 欄の並び順（押せない理由と、最初のエラーの欄を選ぶため） */
+const ORDER: (keyof ReviewForm)[] = ['bookTitle', 'author', 'status', 'rating', 'body']
+
+/** 押せない理由（最初の問題の文言。なければ空） */
+const reason = computed(() => {
+  const found = validateReview(form)
+  const first = ORDER.find((key) => found[key])
+  return first ? (found[first] ?? '') : ''
+})
+
+const dirty = computed(() => ORDER.some((key) => form[key] !== initial[key]))
+
+const remaining = computed(() => BODY_MAX - countChars(form.body))
+const counterClass = computed(() => (remaining.value < 0 ? 'over' : remaining.value <= BODY_WARN ? 'warn' : ''))
+
+watch(form, () => {
+  if (showErrors.value) errors.value = validateReview(form)
+})
+
+const dialog = useTemplateRef<HTMLDialogElement>('dialog')
+const fields = {
+  bookTitle: useTemplateRef<InstanceType<typeof TextField>>('bookTitle'),
+  author: useTemplateRef<InstanceType<typeof TextField>>('author'),
+  status: useTemplateRef<HTMLInputElement>('status'),
+  rating: useTemplateRef<InstanceType<typeof StarInput>>('rating'),
+  body: useTemplateRef<HTMLTextAreaElement>('body'),
+}
+let opener: HTMLElement | null = null
+
+// 開き、書籍名を選んだ状態にする
+onMounted(async () => {
+  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  dialog.value?.showModal()
+  await nextTick()
+  fields.bookTitle.value?.focus()
+})
+
+/** 問題のある最初の欄を選んだ状態にする（docs/画面設計.md 13章） */
+async function focusFirstError(): Promise<void> {
+  await nextTick()
+  const first = ORDER.find((key) => errors.value[key])
+  if (first) fields[first].value?.focus()
+}
+
+/** 押せないボタンを押そうとしたら、各欄の下にもエラーを出す */
+function onBlocked(): void {
+  showErrors.value = true
+  errors.value = validateReview(form)
+  void focusFirstError()
+}
+
+async function submit(): Promise<void> {
+  formError.value = ''
+  const input: ReviewInput = {
+    bookTitle: form.bookTitle.trim(),
+    author: form.author.trim(),
+    status: form.status as ReadingStatus,
+    rating: form.rating,
+    body: form.body.trim(),
+  }
+  submitting.value = true
+  try {
+    const saved = props.review ? await updateReview(props.review.id, input) : await createReview(input)
+    toast.show(editing.value ? 'レビューを保存しました' : 'レビューを投稿しました')
+    emit('saved', saved)
+    close()
+  } catch (e) {
+    if (e instanceof ApiError && ORDER.some((key) => e.errors[key]?.length)) {
+      // サーバーの項目ごとのエラーを、その欄の下に出す
+      errors.value = Object.fromEntries(
+        ORDER.filter((key) => e.errors[key]?.length).map((key) => [key, e.errors[key]?.[0]]),
+      ) as ReviewErrors
+      await focusFirstError()
+    } else {
+      const base = editing.value ? '保存できませんでした。もう一度お試しください' : '投稿できませんでした。もう一度お試しください'
+      formError.value = e instanceof ApiError && e.errorId ? `${base}（エラー番号：${e.errorId}）` : base
+    }
+  } finally {
+    submitting.value = false
+  }
+}
+
+function close(): void {
+  dialog.value?.close()
+}
+
+/** キャンセル・Esc：書き換えていたら S-8 で確かめる。送っているあいだは閉じない */
+async function cancel(): Promise<void> {
+  if (submitting.value) return
+  if (dirty.value) {
+    const ok = await confirm.ask({ message: '入力した内容を破棄しますか？', okLabel: '破棄する', danger: true })
+    if (!ok) return
+  }
+  close()
+}
+
+function onClose(): void {
+  emit('close')
+  const back = opener
+  opener = null
+  if (back?.isConnected) back.focus()
+}
+</script>
+
+<template>
+  <dialog ref="dialog" class="dialog dialog-wide" aria-labelledby="review-dialog-title" @cancel.prevent="cancel" @close="onClose">
+    <h2 id="review-dialog-title">{{ editing ? 'レビューを編集' : 'レビューを書く' }}</h2>
+
+    <TextField
+      id="review-book-title"
+      ref="bookTitle"
+      v-model="form.bookTitle"
+      label="書籍名"
+      autocomplete="off"
+      required
+      :error="errors.bookTitle"
+    />
+    <TextField id="review-author" ref="author" v-model="form.author" label="著者" autocomplete="off" :error="errors.author" />
+
+    <div class="field">
+      <fieldset>
+        <legend>ステータス<span class="required">必須</span></legend>
+        <div class="radio-row">
+          <label>
+            <input
+              ref="status"
+              v-model="form.status"
+              type="radio"
+              name="review-status"
+              value="READING"
+              :aria-invalid="errors.status ? 'true' : undefined"
+              :aria-describedby="errors.status ? 'review-status-error' : undefined"
+            />読書中
+          </label>
+          <label>
+            <input
+              v-model="form.status"
+              type="radio"
+              name="review-status"
+              value="FINISHED"
+              :aria-invalid="errors.status ? 'true' : undefined"
+              :aria-describedby="errors.status ? 'review-status-error' : undefined"
+            />読了
+          </label>
+        </div>
+      </fieldset>
+      <p v-if="errors.status" id="review-status-error" class="field-error">{{ errors.status }}</p>
+    </div>
+
+    <div class="field">
+      <fieldset>
+        <legend>星評価<span class="required">必須</span></legend>
+        <StarInput ref="rating" v-model="form.rating" :error="errors.rating" error-id="review-rating-error" />
+      </fieldset>
+      <p v-if="errors.rating" id="review-rating-error" class="field-error">{{ errors.rating }}</p>
+    </div>
+
+    <div class="field">
+      <label for="review-body">感想<span class="required">必須</span></label>
+      <textarea
+        id="review-body"
+        ref="body"
+        v-model="form.body"
+        class="textarea"
+        rows="6"
+        :aria-invalid="errors.body ? 'true' : undefined"
+        :aria-describedby="errors.body ? 'review-body-error review-body-counter' : 'review-body-counter'"
+      ></textarea>
+      <p v-if="errors.body" id="review-body-error" class="field-error">{{ errors.body }}</p>
+    </div>
+    <div class="form-actions">
+      <span id="review-body-counter" class="counter" :class="counterClass">残り {{ remaining }}</span>
+    </div>
+
+    <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
+
+    <div class="dialog-buttons">
+      <button type="button" class="button" :disabled="submitting" @click="cancel">キャンセル</button>
+      <GuardedButton
+        :label="editing ? '保存' : '投稿する'"
+        :reason="reason"
+        :busy="submitting"
+        @click="submit"
+        @blocked="onBlocked"
+      />
+    </div>
+  </dialog>
+</template>

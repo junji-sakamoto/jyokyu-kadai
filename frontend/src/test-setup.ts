@@ -8,6 +8,24 @@ import { afterEach } from 'vitest'
 // 待つのは画面が変わるまでのあいだだけなので、ふだんの速さは変わらない
 configure({ asyncUtilTimeout: 3000 })
 
+// jsdom の <dialog> には open しかなく、開く・閉じるの動き（showModal・close）がない（#49）。
+// テストに要る分だけ、まねを用意する：開くと open が付き、閉じると close の合図を出す。
+// Esc で閉じる動き（cancel の合図）は、テストの中で合図を出して確かめる
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.show = function (this: HTMLDialogElement) {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement, returnValue?: string) {
+    if (!this.open) return
+    this.open = false
+    if (returnValue !== undefined) this.returnValue = returnValue
+    this.dispatchEvent(new Event('close'))
+  }
+}
+
 // テストのたびに、描いた画面を片付ける（Vitest の globals を使っていないので、自動では片付かない。#32）
 afterEach(() => {
   cleanup()
