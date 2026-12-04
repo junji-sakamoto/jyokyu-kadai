@@ -1,4 +1,5 @@
 import { reactive, ref } from 'vue'
+import type { HelpfulState } from '@/api/helpfuls'
 import { changeStatus, deleteReview, type Review } from '@/api/reviews'
 import { useConfirmStore } from '@/stores/confirm'
 import { useToastStore } from '@/stores/toast'
@@ -20,6 +21,8 @@ export function useReviewActions(handlers: {
   replaced: (review: Review) => void
   /** 消したとき（S-3 は一覧から外す、S-4 はタイムラインへ移る） */
   removed: (review: Review) => void
+  /** ほかの人が消していたと分かったとき（なければ removed と同じ。S-4 は「見つかりません」にする。#61） */
+  gone?: (review: Review) => void
 }) {
   const toast = useToastStore()
   const confirm = useConfirmStore()
@@ -87,5 +90,16 @@ export function useReviewActions(handlers: {
     }
   }
 
-  return { dialog, pending, openCreate, openEdit, closeDialog, onSaved, toggleStatus, remove }
+  /** 参考になったを付けた・取り消したとき、返ってきた数でその1件を書きかえる（機能定義書 03 UC-7 の4。#61） */
+  function helpfulChanged(review: Review, state: HelpfulState): void {
+    handlers.replaced({ ...review, ...state })
+  }
+
+  /** 参考になったを押したら、レビューが消されていた（お知らせは HelpfulButton が出す。機能定義書 03 5章） */
+  function gone(review: Review): void {
+    const handle = handlers.gone ?? handlers.removed
+    handle(review)
+  }
+
+  return { dialog, pending, openCreate, openEdit, closeDialog, onSaved, toggleStatus, remove, helpfulChanged, gone }
 }

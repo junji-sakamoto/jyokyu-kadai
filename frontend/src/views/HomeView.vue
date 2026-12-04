@@ -139,6 +139,8 @@ function retryMore(): void {
         @toggle-status="actions.toggleStatus"
         @edit="actions.openEdit"
         @remove="actions.remove"
+        @helpful-change="actions.helpfulChanged"
+        @gone="actions.gone"
       />
       <div ref="footer" class="list-footer" aria-live="polite">
         <template v-if="moreState === 'loading'">読み込み中…</template>

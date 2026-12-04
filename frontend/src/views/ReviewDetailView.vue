@@ -44,6 +44,11 @@ const actions = useReviewActions({
   removed: () => {
     void router.push({ name: 'home' })
   },
+  // 参考になったを押したら、ほかで消されていた（#61）。この画面に「見つかりません」と出す
+  gone: () => {
+    review.value = null
+    state.value = 'notFound'
+  },
 })
 
 // 同じ画面のまま、別のレビューへ移ったときも読み直す
@@ -67,6 +72,8 @@ watch(() => props.id, load, { immediate: true })
       @toggle-status="actions.toggleStatus"
       @edit="actions.openEdit"
       @remove="actions.remove"
+      @helpful-change="actions.helpfulChanged"
+      @gone="actions.gone"
     />
     <ReviewDialog
       v-if="actions.dialog.value"

@@ -1,10 +1,11 @@
-// S-3 タイムライン（docs/テスト設計/05_画面の部品.md TL-01〜14。docs/画面設計.md 4・7・12章）
+// S-3 タイムライン（docs/テスト設計/05_画面の部品.md TL-01〜15。docs/画面設計.md 4・7・12章）
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
+import * as helpfulsApi from '@/api/helpfuls'
 import * as reviewsApi from '@/api/reviews'
 import type { Review, ReviewPage } from '@/api/reviews'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -13,6 +14,7 @@ import { useToastStore } from '@/stores/toast'
 import HomeView from '../HomeView.vue'
 
 vi.mock('@/api/reviews')
+vi.mock('@/api/helpfuls')
 
 const review = (id: number): Review => ({
   id: String(id),
@@ -292,5 +294,24 @@ describe('HomeView（タイムライン）', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: '『本3』' })).toHaveFocus())
     await remove('本3')
     await waitFor(() => expect(screen.getByRole('heading', { name: 'タイムライン', level: 1 })).toHaveFocus())
+  })
+
+  it('TL-15 ほかの人のレビューに参考になったを付けると、その1件の数だけ変わる。消されていたら一覧から外す（#61）', async () => {
+    const others = (id: number): Review => ({ ...review(id), user: { id: '2', username: 'sato', displayName: '佐藤' } })
+    vi.mocked(reviewsApi.fetchTimeline).mockResolvedValue({ items: [others(3), others(2), others(1)], nextCursor: null })
+    vi.mocked(helpfulsApi.markHelpful)
+      .mockResolvedValueOnce({ helpfulCount: 2, helpfulByMe: true })
+      .mockRejectedValueOnce(new ApiError({ status: 404, code: 'NOT_FOUND', detail: '見つかりません' }))
+    const user = await setup()
+    await waitFor(() => expect(titles()).toHaveLength(3))
+
+    await user.click(within(item('本2')).getByRole('button', { name: '参考になった 0件' }))
+    await waitFor(() => expect(within(item('本2')).getByRole('button', { name: '参考になったを取り消す 2件' })).toBeInTheDocument())
+    expect(within(item('本3')).getByRole('button', { name: '参考になった 0件' })).toBeInTheDocument()
+    expect(titles()).toEqual(['『本3』', '『本2』', '『本1』'])
+
+    await user.click(within(item('本1')).getByRole('button', { name: '参考になった 0件' }))
+    await waitFor(() => expect(titles()).toEqual(['『本3』', '『本2』']))
+    expect(useToastStore().message).toBe('このレビューは削除されました')
   })
 })

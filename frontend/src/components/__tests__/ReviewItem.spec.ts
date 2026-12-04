@@ -1,12 +1,16 @@
-// レビューの表示（docs/テスト設計/05_画面の部品.md RI-01〜11。docs/画面設計.md 7章）
-import { render, screen } from '@testing-library/vue'
+// レビューの表示（docs/テスト設計/05_画面の部品.md RI-01〜12。docs/画面設計.md 7章）
+import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { ApiError } from '@/api/client'
+import * as helpfulsApi from '@/api/helpfuls'
 import type { Review } from '@/api/reviews'
 import { useAuthStore } from '@/stores/auth'
 import ReviewItem from '../ReviewItem.vue'
+
+vi.mock('@/api/helpfuls')
 
 const NOW = new Date('2026-12-04T03:00:00.000Z')
 
@@ -146,5 +150,23 @@ describe('ReviewItem', () => {
 
     await setup({ review: review({ id: '8' }), busy: true }, '1')
     expect(screen.getByRole('button', { name: '読了にする' })).toBeDisabled()
+  })
+
+  it('RI-12 自分のレビューの「参考になった」は数だけ。ほかの人のレビューはボタンにし、結果と「消されていた」を親に知らせる（#61）', async () => {
+    await setup({ review: review() }, '1')
+    expect(screen.queryByRole('button', { name: /参考になった/ })).not.toBeInTheDocument()
+    expect(screen.getByTitle('自分のレビューには付けられません')).toHaveTextContent('参考になった 3')
+
+    const others = review({ id: '8', user: { id: '2', username: 'sato', displayName: '佐藤' } })
+    vi.mocked(helpfulsApi.markHelpful).mockResolvedValueOnce({ helpfulCount: 4, helpfulByMe: true })
+    vi.mocked(helpfulsApi.unmarkHelpful).mockRejectedValueOnce(new ApiError({ status: 404, code: 'NOT_FOUND', detail: 'なし' }))
+    const { emitted, rerender } = await setup({ review: others }, '1')
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: '参考になった 3件' }))
+    await waitFor(() => expect(emitted()['helpful-change']).toEqual([[others, { helpfulCount: 4, helpfulByMe: true }]]))
+
+    await rerender({ review: { ...others, helpfulCount: 4, helpfulByMe: true } })
+    await u.click(screen.getByRole('button', { name: '参考になったを取り消す 4件' }))
+    await waitFor(() => expect(emitted().gone).toHaveLength(1))
   })
 })
