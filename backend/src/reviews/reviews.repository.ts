@@ -63,6 +63,20 @@ export class ReviewsRepository {
     }
   }
 
+  /**
+   * ステータスを変える（データ設計 4.4）。今のステータスが from のときだけ変える。
+   * 同じ頼みが同時に2回届いても、2回目は何も変えない（読了の日時が2回書きかわらない。受け入れ条件 2章 10。#57）。
+   * 変えたかどうかにかかわらず、今のレビューを返す。消されていたら null
+   */
+  async changeStatusFrom(
+    id: bigint,
+    from: ReadingStatus,
+    data: { status: ReadingStatus; finishedAt: Date | null; editedAt: Date },
+  ): Promise<ReviewWithUser | null> {
+    await this.prisma.review.updateMany({ where: { id, status: from }, data });
+    return this.findById(id);
+  }
+
   /** 書いた人のレビューなら消して true。ないか他人のものなら false（データ設計 4.3。返信などは連鎖で消える） */
   async deleteOwn(id: bigint, userId: bigint): Promise<boolean> {
     const { count } = await this.prisma.review.deleteMany({ where: { id, userId } });

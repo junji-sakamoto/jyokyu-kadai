@@ -1,5 +1,5 @@
 /**
- * ReviewsRepository のテスト（docs/テスト設計/01_リポジトリ.md RR-01〜08）。
+ * ReviewsRepository のテスト（docs/テスト設計/01_リポジトリ.md RR-01〜09）。
  * 使い捨ての MySQL（Testcontainers）に実際に読み書きする。npm run test:e2e で流れる。
  */
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -83,6 +83,23 @@ describe('ReviewsRepository', () => {
       at.toISOString(),
     ]);
     expect(await repo.update(999n, { editedAt: at })).toBeNull();
+  });
+
+  it('RR-09 ステータスは、今のステータスが合うときだけ変わる。合わなければ何も変えずに今のものを返す。ないなら null（#57）', async () => {
+    const [review] = await seed([new Date()]);
+    const id = review?.id ?? 0n;
+    const first = new Date('2026-12-04T01:00:00.000Z');
+    const second = new Date('2026-12-04T01:00:01.000Z');
+    const changed = await repo.changeStatusFrom(id, 'READING', { status: 'FINISHED', finishedAt: first, editedAt: first });
+    expect([changed?.status, changed?.finishedAt?.toISOString()]).toEqual(['FINISHED', first.toISOString()]);
+    // 同じ頼みの2回目（もう読了になっている）は、読了の日時を変えない
+    const again = await repo.changeStatusFrom(id, 'READING', { status: 'FINISHED', finishedAt: second, editedAt: second });
+    expect([again?.status, again?.finishedAt?.toISOString(), again?.editedAt?.toISOString()]).toEqual([
+      'FINISHED',
+      first.toISOString(),
+      first.toISOString(),
+    ]);
+    expect(await repo.changeStatusFrom(999n, 'READING', { status: 'FINISHED', finishedAt: first, editedAt: first })).toBeNull();
   });
 
   it('RR-05 書いた人のときだけ消せる', async () => {

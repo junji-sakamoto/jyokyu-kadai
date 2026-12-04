@@ -18,12 +18,19 @@ const props = defineProps<{ id: string }>()
 const state = ref<'loading' | 'ready' | 'notFound' | 'error'>('loading')
 const review = ref<Review | null>(null)
 
+/** 何回目の読み込みか。別のレビューへ続けて移ったとき、前の遅れた返事で画面を上書きしないため（#57） */
+let loadSeq = 0
+
 async function load(): Promise<void> {
+  const seq = ++loadSeq
   state.value = 'loading'
   try {
-    review.value = await fetchReview(props.id)
+    const loaded = await fetchReview(props.id)
+    if (seq !== loadSeq) return
+    review.value = loaded
     state.value = 'ready'
   } catch (error) {
+    if (seq !== loadSeq) return
     // 消されたレビュー、ないレビュー、URL の誤り（サーバーは 404 を返す）
     state.value = error instanceof ApiError && error.status === 404 ? 'notFound' : 'error'
   }

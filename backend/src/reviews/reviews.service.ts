@@ -26,8 +26,9 @@ export class ReviewsService {
     const cursor = cursorText === undefined ? null : decodeCursor(cursorText);
     const rows = await this.reviews.findPage(cursor, PAGE_SIZE + 1);
     const items = rows.slice(0, PAGE_SIZE);
-    const last = items.at(-1);
-    return { items, nextCursor: rows.length > PAGE_SIZE && last ? encodeCursor(last) : null };
+    // 21件目があるときだけ、20件目を続きの印にする
+    const last = rows.length > PAGE_SIZE ? items.at(-1) : undefined;
+    return { items, nextCursor: last ? encodeCursor(last) : null };
   }
 
   /** F-26 レビューの詳細 */
@@ -50,12 +51,21 @@ export class ReviewsService {
     return this.save(id, { ...this.contentOf(input), finishedAt: finishedAtFor(review, input.status, now), editedAt: now });
   }
 
-  /** F-28 ステータスの変更。今と同じなら何も変えない（2回押しても読了の日時が変わらない。4.7） */
+  /**
+   * F-28 ステータスの変更。今と同じなら何も変えない（2回押しても読了の日時が変わらない。4.7）。
+   * 確かめてから変えるまでのあいだに、同じ頼みが先に変えていたら、それを返す（同時に2回届いたとき。#57）
+   */
   async changeStatus(userId: bigint, id: bigint, status: ReadingStatus): Promise<ReviewWithUser> {
     const review = await this.findOwn(userId, id);
     if (review.status === status) return review;
     const now = new Date();
-    return this.save(id, { status, finishedAt: finishedAtFor(review, status, now), editedAt: now });
+    const updated = await this.reviews.changeStatusFrom(id, review.status, {
+      status,
+      finishedAt: finishedAtFor(review, status, now),
+      editedAt: now,
+    });
+    if (!updated) throw new AppException('NOT_FOUND');
+    return updated;
   }
 
   /** F-29 削除（写真の削除は段階4で足す。4.8） */
