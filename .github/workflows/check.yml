@@ -176,7 +176,7 @@ jobs:
       - name: 画面の部品を入れる
         run: npm ci
       # ブラウザを入れる手順は、GitHub のランナーの不調で止まることがある（#12 で12分、#41 で19分。流し直すと数十秒）。
-      # そのため、ブラウザはキャッシュに残してダウンロードを減らし、入れる手順は1回4分で区切って3回までやり直す（#13）
+      # そのため、ブラウザはキャッシュに残してダウンロードを減らし、入れる手順は1回4分で区切って3回までやり直す（#13、#53）
       - name: Playwright の版を調べる（キャッシュの鍵にする）
         id: playwright
         run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
@@ -197,12 +197,24 @@ jobs:
           else
             command=(npx playwright install --with-deps chromium)
           fi
+          # apt の設定（#53）
+          # - ダウンロードが止まったら30秒であきらめ、3回まで自分でやり直す（止まること自体を減らす）
+          # - 鍵（dpkg のロック）があいていなければ、すぐ失敗せずに2分まで待つ
+          printf '%s\n' \
+            'Acquire::http::Timeout "30";' \
+            'Acquire::https::Timeout "30";' \
+            'Acquire::Retries "3";' \
+            'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99ci-retry > /dev/null
           for attempt in 1 2 3; do
-            # timeout は、止まった手順の子のプロセス（apt など）もまとめて止める
             if timeout 4m "${command[@]}"; then
               exit 0
             fi
             echo "::warning::ブラウザを入れる手順が ${attempt} 回目で止まったか失敗した。やり直す"
+            # timeout が止めるのは npx だけ。sudo で動く apt-get は止まらずに残り、鍵を持ったままになる
+            # （#52 では、そのせいで2・3回目がすぐ失敗した）。残りを止め、入れかけの状態を直してから次の回へ進む
+            sudo pkill -x apt-get || true
+            sleep 5
+            sudo dpkg --configure -a || true
           done
           echo "::error::ブラウザを3回入れられなかった。GitHub の不調なら、時間をおいて流し直す"
           exit 1
