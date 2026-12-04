@@ -538,6 +538,44 @@ button.action[aria-disabled='true'] {
   margin-left: auto;
 }
 
+/* S-4 の返信の入力欄と一覧（画面設計 8章。#65） */
+.reply-form .form-actions {
+  margin: 6px 0 0;
+}
+
+.reply-list {
+  padding-bottom: 6px;
+  padding-top: 6px;
+}
+
+.reply {
+  border-top: 1px solid var(--color-border);
+  padding: 10px 0;
+}
+
+.reply:first-child {
+  border-top: none;
+}
+
+.reply-head {
+  align-items: baseline;
+  color: var(--color-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+  gap: 6px;
+}
+
+.reply-head .button {
+  margin-left: auto;
+}
+
+.reply-body {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 /* スマートフォンの「✏」（画面設計 7章）。パソコンでは出さない */
 .fab {
   display: none;
