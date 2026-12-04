@@ -269,6 +269,8 @@ a {
   font-size: 1.1rem;
   font-weight: bold;
   margin: 0;
+  /* 切れ目のない英数字も、カードの幅で折り返す（感想と同じ。#63） */
+  overflow-wrap: anywhere;
   text-decoration: none;
 }
 
@@ -279,6 +281,7 @@ a.book-title:hover {
 .book-author {
   color: var(--color-muted);
   margin-left: 8px;
+  overflow-wrap: anywhere;
 }
 
 .rating-line {
