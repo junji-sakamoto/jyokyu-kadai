@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
+import type { Reply } from '@/api/replies'
 import { fetchReview, type Review } from '@/api/reviews'
 import BackLink from '@/components/BackLink.vue'
+import ReplyForm from '@/components/ReplyForm.vue'
+import ReplyList from '@/components/ReplyList.vue'
 import ReviewDialog from '@/components/ReviewDialog.vue'
 import ReviewItem from '@/components/ReviewItem.vue'
 import { useReviewActions } from '@/composables/useReviewActions'
 
 /**
  * S-4 レビュー詳細（docs/画面設計.md 8章、docs/機能定義書/02_読書レビューとタイムライン.md 4.5）。
- * 感想は全文、日時は正確な形で出す。返信の入力欄と一覧は段階3で足す。
+ * 感想は全文、日時は正確な形で出す。下に返信の入力欄と一覧を置く（機能定義書 04。#65）。
  * 自分のレビューなら、直す・ステータスを変える・消すができる。消したらタイムラインへ移る（#49）
  */
 const props = defineProps<{ id: string }>()
@@ -44,12 +47,28 @@ const actions = useReviewActions({
   removed: () => {
     void router.push({ name: 'home' })
   },
-  // 参考になったを押したら、ほかで消されていた（#61）。この画面に「見つかりません」と出す
-  gone: () => {
-    review.value = null
-    state.value = 'notFound'
-  },
+  // 参考になったを押したら、ほかで消されていた（#61）
+  gone: showNotFound,
 })
+
+/** 操作の途中で、ほかで消されていたと分かった（参考になった #61、返信 #65）。この画面に「見つかりません」と出す */
+function showNotFound(): void {
+  review.value = null
+  state.value = 'notFound'
+}
+
+/** 返信と削除のあと、サーバーが返した新しい返信数に合わせる（画面全体は読み直さない。機能定義書 04 4.4） */
+function setReplyCount(replyCount: number): void {
+  if (review.value) review.value = { ...review.value, replyCount }
+}
+
+const replyList = useTemplateRef<InstanceType<typeof ReplyList>>('replyList')
+
+/** 返信できたら、一覧の一番下に足し、返信数を合わせる（UC-8 の4） */
+function onReplyCreated(reply: Reply, replyCount: number): void {
+  replyList.value?.append(reply)
+  setReplyCount(replyCount)
+}
 
 // 同じ画面のまま、別のレビューへ移ったときも読み直す
 watch(() => props.id, load, { immediate: true })
@@ -64,17 +83,26 @@ watch(() => props.id, load, { immediate: true })
       <p>レビューを読み込めませんでした</p>
       <button type="button" class="button" @click="load">再読み込み</button>
     </div>
-    <ReviewItem
-      v-else-if="review"
-      :review="review"
-      detail
-      :busy="actions.pending.has(review.id)"
-      @toggle-status="actions.toggleStatus"
-      @edit="actions.openEdit"
-      @remove="actions.remove"
-      @helpful-change="actions.helpfulChanged"
-      @gone="actions.gone"
-    />
+    <template v-else-if="review">
+      <ReviewItem
+        :review="review"
+        detail
+        :busy="actions.pending.has(review.id)"
+        @toggle-status="actions.toggleStatus"
+        @edit="actions.openEdit"
+        @remove="actions.remove"
+        @helpful-change="actions.helpfulChanged"
+        @gone="actions.gone"
+      />
+      <ReplyForm :key="`form-${review.id}`" :review-id="review.id" @created="onReplyCreated" @gone="showNotFound" />
+      <ReplyList
+        :key="`list-${review.id}`"
+        ref="replyList"
+        :review-id="review.id"
+        @count="setReplyCount"
+        @gone="showNotFound"
+      />
+    </template>
     <ReviewDialog
       v-if="actions.dialog.value"
       :review="actions.dialog.value.review"

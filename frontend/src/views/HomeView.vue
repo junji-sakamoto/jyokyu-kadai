@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { fetchTimeline, type Review } from '@/api/reviews'
 import ReviewDialog from '@/components/ReviewDialog.vue'
 import ReviewItem from '@/components/ReviewItem.vue'
+import { useLoadMore } from '@/composables/useLoadMore'
 import { useReviewActions } from '@/composables/useReviewActions'
 
 /**
@@ -75,41 +76,18 @@ async function loadMore(): Promise<void> {
     moreState.value = 'error'
     return
   }
-  recheckFooter()
+  recheck()
 }
 
-/**
- * 一覧の下の端（footer）が見えたら、続きを読む。画面の下から 200px 手前で読み始める。
- * 読み終えても下の端がまだ見えているとき（画面が縦に長いとき）は、見張り直して続けて読む
- */
+/** 一覧の下の端（footer）が見えたら、続きを読む。読めなかったあとは、自動では読み直さない（「再読み込み」を押してもらう） */
 const footer = useTemplateRef<HTMLElement>('footer')
-let observer: IntersectionObserver | undefined
-
-function recheckFooter(): void {
-  if (!observer || !footer.value) return
-  observer.unobserve(footer.value)
-  observer.observe(footer.value)
-}
+const { recheck } = useLoadMore(footer, () => {
+  if (moreState.value === 'idle') void loadMore()
+})
 
 onMounted(() => {
   void loadFirst()
-  if (typeof IntersectionObserver === 'undefined') return
-  observer = new IntersectionObserver(
-    (entries) => {
-      // 読めなかったあとは、自動では読み直さない（「再読み込み」を押してもらう）
-      if (entries.some((e) => e.isIntersecting) && moreState.value === 'idle') void loadMore()
-    },
-    { rootMargin: '0px 0px 200px 0px' },
-  )
 })
-
-// 一覧の下の端は、初めの読み込みが終わってから出てくるので、出てきたら見張る
-watch(footer, (el, old) => {
-  if (old) observer?.unobserve(old)
-  if (el) observer?.observe(el)
-})
-
-onBeforeUnmount(() => observer?.disconnect())
 
 function retryMore(): void {
   moreState.value = 'idle'

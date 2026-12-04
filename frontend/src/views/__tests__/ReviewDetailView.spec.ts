@@ -1,4 +1,4 @@
-// S-4 レビュー詳細と「← 戻る」（docs/テスト設計/05_画面の部品.md RD-01〜09。docs/画面設計.md 4・7・8章）
+// S-4 レビュー詳細と「← 戻る」（docs/テスト設計/05_画面の部品.md RD-01〜10。docs/画面設計.md 4・7・8章）
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import * as helpfulsApi from '@/api/helpfuls'
+import * as repliesApi from '@/api/replies'
 import * as reviewsApi from '@/api/reviews'
 import type { Review } from '@/api/reviews'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -15,6 +16,7 @@ import ReviewDetailView from '../ReviewDetailView.vue'
 
 vi.mock('@/api/reviews')
 vi.mock('@/api/helpfuls')
+vi.mock('@/api/replies')
 
 const review = (over: Partial<Review> = {}): Review => ({
   id: '7',
@@ -56,6 +58,7 @@ async function setup(start: string[]) {
 describe('ReviewDetailView（レビュー詳細）', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    vi.mocked(repliesApi.fetchReplies).mockResolvedValue({ items: [], nextCursor: null })
   })
 
   it('RD-01 URL の ID でレビューを読み、全文と正確な日時を出す', async () => {
@@ -167,5 +170,41 @@ describe('ReviewDetailView（レビュー詳細）', () => {
     await user.click(screen.getByRole('button', { name: '参考になったを取り消す 3件' }))
     expect(await screen.findByRole('heading', { name: 'このレビューは見つかりません' })).toBeInTheDocument()
     expect(useToastStore().message).toBe('このレビューは削除されました')
+  })
+
+  it('RD-10 返信すると一覧の一番下に足し、返信数を合わせる。消すと数が減る。レビューが消されていたら「見つかりません」（#65）', async () => {
+    const reply = (id: string, body: string) => ({
+      id,
+      reviewId: '7',
+      user: { id: '1', username: 'yamada', displayName: '山田' },
+      body,
+      createdAt: '2026-12-04T00:00:00.000Z',
+    })
+    vi.mocked(reviewsApi.fetchReview).mockResolvedValue(review({ replyCount: 1 }))
+    vi.mocked(repliesApi.fetchReplies).mockResolvedValue({ items: [reply('1', '前からの返信')], nextCursor: null })
+    vi.mocked(repliesApi.createReply)
+      .mockResolvedValueOnce({ reply: reply('2', '新しい返信'), replyCount: 2 })
+      .mockRejectedValueOnce(new ApiError({ status: 404, code: 'NOT_FOUND', detail: '見つかりません' }))
+    vi.mocked(repliesApi.deleteReply).mockResolvedValue({ replyCount: 1 })
+    const { user } = await setup(['/reviews/7'])
+    expect(await screen.findByText('前からの返信')).toBeInTheDocument()
+    expect(screen.getByLabelText('返信 1件')).toBeInTheDocument()
+
+    await user.type(screen.getByRole('textbox', { name: '返信を入力' }), '新しい返信')
+    await user.click(screen.getByRole('button', { name: '返信' }))
+    expect(await screen.findByText('新しい返信')).toBeInTheDocument()
+    const bodies = () => screen.getAllByText(/^(前からの|新しい)返信$/).map((p) => p.textContent)
+    expect(bodies()).toEqual(['前からの返信', '新しい返信'])
+    expect(screen.getByLabelText('返信 2件')).toBeInTheDocument()
+
+    const first = screen.getByText('前からの返信').closest('article') as HTMLElement
+    await user.click(within(first).getByRole('button', { name: '削除' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'この返信を削除しますか？ 元に戻せません。' })).getByRole('button', { name: '削除する' }))
+    await waitFor(() => expect(screen.getByLabelText('返信 1件')).toBeInTheDocument())
+    expect(screen.queryByText('前からの返信')).not.toBeInTheDocument()
+
+    await user.type(screen.getByRole('textbox', { name: '返信を入力' }), 'もう1つ')
+    await user.click(screen.getByRole('button', { name: '返信' }))
+    expect(await screen.findByRole('heading', { name: 'このレビューは見つかりません' })).toBeInTheDocument()
   })
 })
