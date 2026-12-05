@@ -3,17 +3,20 @@ import { computed, nextTick, onMounted, reactive, ref, useTemplateRef, watch } f
 import { ApiError } from '@/api/client'
 import { createReview, updateReview, type ReadingStatus, type Review, type ReviewInput } from '@/api/reviews'
 import GuardedButton from '@/components/GuardedButton.vue'
+import PhotoField, { type PhotoChoice } from '@/components/PhotoField.vue'
 import StarInput from '@/components/StarInput.vue'
 import TextField from '@/components/TextField.vue'
 import { useConfirmStore } from '@/stores/confirm'
 import { useToastStore } from '@/stores/toast'
 import { countChars } from '@/utils/text'
+import { PHOTO_SIZE_MESSAGE } from '@/validation/photo'
 import { BODY_MAX, BODY_WARN, validateReview, type ReviewErrors, type ReviewForm } from '@/validation/review'
 
 /**
  * S-9 レビューのダイアログ（docs/画面設計.md 12.2）。
  * review を渡すと編集の形、渡さないと作る形で開く。親が v-if で置くと開き、閉じたら close を知らせる。
- * 投稿・保存できたら saved で、サーバーが返したレビューを知らせる。写真の欄は段階4で足す
+ * 投稿・保存できたら saved で、サーバーが返したレビューを知らせる。
+ * 写真は PhotoField で選び、レビューと一緒に送る（docs/機能定義書/05_写真.md。#73）
  */
 const props = defineProps<{ review?: Review | null }>()
 const emit = defineEmits<{ saved: [review: Review]; close: [] }>()
@@ -38,6 +41,14 @@ const showErrors = ref(false)
 const formError = ref('')
 const submitting = ref(false)
 
+/** 写真をどうするか。開いたときは「今のまま」 */
+const photo = ref<PhotoChoice>({ kind: 'keep' })
+/** サーバーが返した写真の問題（写真を選び直したら消す） */
+const photoError = ref('')
+watch(photo, () => {
+  photoError.value = ''
+})
+
 /** 欄の並び順（押せない理由と、最初のエラーの欄を選ぶため） */
 const ORDER: (keyof ReviewForm)[] = ['bookTitle', 'author', 'status', 'rating', 'body']
 
@@ -48,7 +59,7 @@ const reason = computed(() => {
   return first ? (found[first] ?? '') : ''
 })
 
-const dirty = computed(() => ORDER.some((key) => form[key] !== initial[key]))
+const dirty = computed(() => photo.value.kind !== 'keep' || ORDER.some((key) => form[key] !== initial[key]))
 
 const remaining = computed(() => BODY_MAX - countChars(form.body))
 const counterClass = computed(() => (remaining.value < 0 ? 'over' : remaining.value <= BODY_WARN ? 'warn' : ''))
@@ -65,6 +76,7 @@ const fields = {
   rating: useTemplateRef<InstanceType<typeof StarInput>>('rating'),
   body: useTemplateRef<HTMLTextAreaElement>('body'),
 }
+const photoField = useTemplateRef<InstanceType<typeof PhotoField>>('photoField')
 let opener: HTMLElement | null = null
 
 // 開き、書籍名を選んだ状態にする
@@ -80,6 +92,7 @@ async function focusFirstError(): Promise<void> {
   await nextTick()
   const first = ORDER.find((key) => errors.value[key])
   if (first) fields[first].value?.focus()
+  else if (photoError.value) photoField.value?.focus()
 }
 
 /** 押せないボタンを押そうとしたら、各欄の下にもエラーを出す */
@@ -98,6 +111,9 @@ async function submit(): Promise<void> {
     rating: form.rating,
     body: form.body.trim(),
   }
+  // 写真は、変えるときだけ送る（変えないときは、どちらも送らない。05 4.3）
+  if (photo.value.kind === 'new') input.photo = photo.value.file
+  if (photo.value.kind === 'remove') input.removePhoto = true
   submitting.value = true
   try {
     const saved = props.review ? await updateReview(props.review.id, input) : await createReview(input)
@@ -105,19 +121,34 @@ async function submit(): Promise<void> {
     emit('saved', saved)
     close()
   } catch (e) {
-    if (e instanceof ApiError && ORDER.some((key) => e.errors[key]?.length)) {
+    if (e instanceof ApiError && e.status === 413) {
+      // 写真が大きすぎる（途中の取り次ぎが ProblemDetail でない形で返すこともあるので、ステータスで見る）
+      photoError.value = PHOTO_SIZE_MESSAGE
+      photoField.value?.focus()
+    } else if (e instanceof ApiError && [...ORDER, 'photo'].some((key) => e.errors[key]?.length)) {
       // サーバーの項目ごとのエラーを、その欄の下に出す
       errors.value = Object.fromEntries(
         ORDER.filter((key) => e.errors[key]?.length).map((key) => [key, e.errors[key]?.[0]]),
       ) as ReviewErrors
+      photoError.value = e.errors.photo?.[0] ?? ''
       await focusFirstError()
     } else {
-      const base = editing.value ? '保存できませんでした。もう一度お試しください' : '投稿できませんでした。もう一度お試しください'
-      formError.value = e instanceof ApiError && e.errorId ? `${base}（エラー番号：${e.errorId}）` : base
+      formError.value = failureMessage(e, Boolean(input.photo))
     }
   } finally {
     submitting.value = false
   }
+}
+
+/** ダイアログの中に出す文言。写真を送っていて S3 に保存できなかったときは、写真のことだと分かるようにする（05 5章） */
+function failureMessage(e: unknown, sentPhoto: boolean): string {
+  const base =
+    sentPhoto && e instanceof ApiError && e.code === 'SERVICE_UNAVAILABLE'
+      ? '写真を保存できませんでした。もう一度お試しください'
+      : editing.value
+        ? '保存できませんでした。もう一度お試しください'
+        : '投稿できませんでした。もう一度お試しください'
+  return e instanceof ApiError && e.errorId ? `${base}（エラー番号：${e.errorId}）` : base
 }
 
 function close(): void {
@@ -213,6 +244,14 @@ function onClose(): void {
     <div class="form-actions">
       <span id="review-body-counter" class="counter" :class="counterClass">残り {{ remaining }}</span>
     </div>
+
+    <PhotoField
+      id="review-photo"
+      ref="photoField"
+      v-model="photo"
+      :current-url="review?.photoUrl ?? null"
+      :error="photoError"
+    />
 
     <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
 

@@ -1,4 +1,4 @@
-// レビューの窓口を、正しいメソッドとパスで呼ぶか（docs/テスト設計/04_画面のロジック.md RA-01〜07。docs/機能定義書/02_読書レビューとタイムライン.md 7章）
+// レビューの窓口を、正しいメソッドとパスで呼ぶか（docs/テスト設計/04_画面のロジック.md RA-01〜09。docs/機能定義書/02_読書レビューとタイムライン.md 7章）
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiRequest } from '../client'
 import { changeStatus, createReview, deleteReview, fetchReview, fetchTimeline, updateReview, type ReviewInput } from '../reviews'
@@ -54,5 +54,23 @@ describe('api/reviews', () => {
   it('RA-07 削除は DELETE /reviews/{id}', async () => {
     await deleteReview('12')
     expect(apiRequest).toHaveBeenCalledWith('DELETE', '/reviews/12')
+  })
+
+  it('RA-08 写真があれば photo として、ファイルのまま一緒に送る（#73）', async () => {
+    const photo = new File(['x'], 'book.jpg', { type: 'image/jpeg' })
+    await createReview({ ...input, photo })
+    const sent = sentForm()
+    expect(sent.photo).toBeInstanceOf(File)
+    expect((sent.photo as File).name).toBe('book.jpg')
+    expect(sent).not.toHaveProperty('removePhoto')
+  })
+
+  it('RA-09 写真を外すときだけ removePhoto=true を送る。false なら送らない（#73）', async () => {
+    await updateReview('12', { ...input, removePhoto: true })
+    expect(sentForm()).toMatchObject({ removePhoto: 'true' })
+    expect(sentForm()).not.toHaveProperty('photo')
+    vi.mocked(apiRequest).mockClear()
+    await updateReview('12', { ...input, removePhoto: false })
+    expect(sentForm()).not.toHaveProperty('removePhoto')
   })
 })

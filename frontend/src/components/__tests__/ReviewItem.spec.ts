@@ -1,5 +1,5 @@
-// レビューの表示（docs/テスト設計/05_画面の部品.md RI-01〜12。docs/画面設計.md 7章）
-import { render, screen, waitFor } from '@testing-library/vue'
+// レビューの表示（docs/テスト設計/05_画面の部品.md RI-01〜14。docs/画面設計.md 7章）
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -168,5 +168,27 @@ describe('ReviewItem', () => {
     await rerender({ review: { ...others, helpfulCount: 4, helpfulByMe: true } })
     await u.click(screen.getByRole('button', { name: '参考になった 4件' }))
     await waitFor(() => expect(emitted().gone).toHaveLength(1))
+  })
+  it('RI-13 写真があれば「『書籍名』の写真」を出す。一覧は小さく後から読み込み、詳細は大きく出す。なければ出さない（#73）', async () => {
+    const withPhoto = review({ photoUrl: 'https://s3.example/a.jpg' })
+    const { container, unmount } = await setup({ review: withPhoto })
+    const img = screen.getByRole('img', { name: '『星の王子さま』の写真' })
+    expect(img).toHaveAttribute('loading', 'lazy')
+    expect(container.querySelector('.review-head-detail')).toBeNull()
+    unmount()
+
+    const detail = await setup({ review: withPhoto, detail: true })
+    expect(detail.container.querySelector('.review-head-detail .review-photo-detail')).not.toBeNull()
+    detail.unmount()
+
+    await setup({ review: review() })
+    expect(screen.queryByRole('img', { name: /の写真$/ })).not.toBeInTheDocument()
+  })
+
+  it('RI-14 写真を読み込めなければ、代わりに「写真を読み込めませんでした」を出し、ほかの表示は残す（#73）', async () => {
+    await setup({ review: review({ photoUrl: 'https://s3.example/expired.jpg' }) })
+    await fireEvent.error(screen.getByRole('img', { name: '『星の王子さま』の写真' }))
+    expect(screen.getByText('写真を読み込めませんでした')).toBeInTheDocument()
+    expect(screen.getByText('大人になってから読むと、まったく違う本に見えた。')).toBeInTheDocument()
   })
 })
