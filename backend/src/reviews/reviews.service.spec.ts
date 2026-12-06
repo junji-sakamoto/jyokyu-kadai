@@ -1,5 +1,5 @@
 /**
- * ReviewsService の単体テスト（docs/テスト設計/02_サービス.md RS-01〜27）。
+ * ReviewsService の単体テスト（docs/テスト設計/02_サービス.md RS-01〜28）。
  * リポジトリと写真の処理（PhotosService）をまね（vi.fn()）にして、分かれ道をすべて通す。
  */
 import { AppException } from '../common/errors/app.exception.js';
@@ -60,6 +60,7 @@ describe('ReviewsService', () => {
     findForViewer: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
+    updateWithPhoto: ReturnType<typeof vi.fn>;
     changeStatusFrom: ReturnType<typeof vi.fn>;
     deleteOwn: ReturnType<typeof vi.fn>;
   };
@@ -75,6 +76,7 @@ describe('ReviewsService', () => {
       findForViewer: vi.fn(),
       create: vi.fn().mockResolvedValue(review()),
       update: vi.fn().mockResolvedValue(review()),
+      updateWithPhoto: vi.fn().mockResolvedValue({ review: review(), previousImageKey: null }),
       changeStatusFrom: vi.fn().mockResolvedValue(review()),
       deleteOwn: vi.fn().mockResolvedValue(true),
     };
@@ -197,9 +199,9 @@ describe('ReviewsService', () => {
         body: '感想',
         finishedAt: null,
         editedAt: NOW,
-        imageKey: undefined,
       });
       // 写真を変えないときは、S3 に触らない
+      expect(repo.updateWithPhoto).not.toHaveBeenCalled();
       expect(photos.save).not.toHaveBeenCalled();
       expect(photos.remove).not.toHaveBeenCalled();
     });
@@ -220,28 +222,42 @@ describe('ReviewsService', () => {
 
     it('RS-23 写真を差しかえると、新しいキーにしてから古い写真を消す。古い写真がなければ消さない', async () => {
       repo.findById.mockResolvedValue(review({ imageKey: OLD_KEY }));
+      repo.updateWithPhoto.mockResolvedValue({ review: review({ imageKey: NEW_KEY }), previousImageKey: OLD_KEY });
       await service.update(1n, 10n, input(), PHOTO);
-      expect(repo.update).toHaveBeenCalledWith(10n, expect.objectContaining({ imageKey: NEW_KEY }));
+      expect(repo.updateWithPhoto).toHaveBeenCalledWith(10n, expect.objectContaining({ imageKey: NEW_KEY }));
+      expect(repo.update).not.toHaveBeenCalled();
       expect(photos.remove).toHaveBeenCalledWith(OLD_KEY);
-      expect(repo.update.mock.invocationCallOrder[0]).toBeLessThan(photos.remove.mock.invocationCallOrder[0] ?? 0);
+      expect(repo.updateWithPhoto.mock.invocationCallOrder[0]).toBeLessThan(photos.remove.mock.invocationCallOrder[0] ?? 0);
 
       photos.remove.mockClear();
       repo.findById.mockResolvedValue(review());
+      repo.updateWithPhoto.mockResolvedValue({ review: review({ imageKey: NEW_KEY }), previousImageKey: null });
       await service.update(1n, 10n, input(), PHOTO);
       expect(photos.remove).not.toHaveBeenCalled();
     });
 
     it('RS-24 写真を外すと、キーを空にしてから古い写真を消す', async () => {
       repo.findById.mockResolvedValue(review({ imageKey: OLD_KEY }));
+      repo.updateWithPhoto.mockResolvedValue({ review: review(), previousImageKey: OLD_KEY });
       await service.update(1n, 10n, input({ removePhoto: true }));
       expect(photos.save).not.toHaveBeenCalled();
-      expect(repo.update).toHaveBeenCalledWith(10n, expect.objectContaining({ imageKey: null }));
+      expect(repo.updateWithPhoto).toHaveBeenCalledWith(10n, expect.objectContaining({ imageKey: null }));
       expect(photos.remove).toHaveBeenCalledWith(OLD_KEY);
+    });
+
+    it('RS-28 消す古い写真は、確かめたときに読んだキーではなく、リポジトリが本当に置きかえたキー（同時の差しかえ。#79）', async () => {
+      // 確かめたときは OLD_KEY だったが、そのあとでほかの頼みが別の写真に差しかえていた
+      const OTHER_KEY = 'reviews/2026/12/other.jpg';
+      repo.findById.mockResolvedValue(review({ imageKey: OLD_KEY }));
+      repo.updateWithPhoto.mockResolvedValue({ review: review({ imageKey: NEW_KEY }), previousImageKey: OTHER_KEY });
+      await service.update(1n, 10n, input(), PHOTO);
+      expect(photos.remove).toHaveBeenCalledTimes(1);
+      expect(photos.remove).toHaveBeenCalledWith(OTHER_KEY);
     });
 
     it('RS-25 差しかえで直せなかったら（確かめたあとで消された）、新しい写真を消し、古い写真は残す', async () => {
       repo.findById.mockResolvedValue(review({ imageKey: OLD_KEY }));
-      repo.update.mockResolvedValue(null);
+      repo.updateWithPhoto.mockResolvedValue(null);
       expect(await codeOf(service.update(1n, 10n, input(), PHOTO))).toBe('NOT_FOUND');
       expect(photos.remove).toHaveBeenCalledTimes(1);
       expect(photos.remove).toHaveBeenCalledWith(NEW_KEY);

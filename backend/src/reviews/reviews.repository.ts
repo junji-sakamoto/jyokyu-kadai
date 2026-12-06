@@ -86,6 +86,28 @@ export class ReviewsRepository {
   }
 
   /**
+   * 写真のキーも変えて直す（機能定義書 05 4.3）。読んだキーのままのときだけ書きかえ、置きかわった前のキーを返す。
+   * 同じレビューの写真が同時に2回変えられても、それぞれが本当に置きかえたキーだけを返すので、
+   * サービスがそれを消せば S3 に写真が消え残らない（#79）。書きかえる前に消されていたら null
+   */
+  async updateWithPhoto(
+    id: bigint,
+    data: Omit<Partial<ReviewContent>, 'imageKey'> & { editedAt: Date; imageKey: string | null },
+  ): Promise<{ review: ReviewWithUser; previousImageKey: string | null } | null> {
+    for (;;) {
+      const current = await this.prisma.review.findUnique({ where: { id }, select: { imageKey: true } });
+      if (!current) return null;
+      // 書きかえと読み直しは1つのトランザクションにする（書きかえた行は終わるまで消されないので、読み直しで必ず見つかる）
+      const review = await this.prisma.$transaction(async (tx) => {
+        // 読んだあとでほかの頼みがキーを変えていたら、0件になるので読み直す
+        const { count } = await tx.review.updateMany({ where: { id, imageKey: current.imageKey }, data });
+        return count > 0 ? tx.review.findUnique({ where: { id }, include: WITH_USER }) : null;
+      });
+      if (review) return { review, previousImageKey: current.imageKey };
+    }
+  }
+
+  /**
    * ステータスを変える（データ設計 4.4）。今のステータスが from のときだけ変える。
    * 同じ頼みが同時に2回届いても、2回目は何も変えない（読了の日時が2回書きかわらない。受け入れ条件 2章 10。#57）。
    * 変えたかどうかにかかわらず、今のレビューを返す。消されていたら null
