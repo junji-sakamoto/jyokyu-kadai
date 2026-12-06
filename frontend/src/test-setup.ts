@@ -26,6 +26,14 @@ if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.sho
   }
 }
 
+// jsdom には、ファイルからブラウザの中だけの URL を作る仕組み（createObjectURL）がない（#73。写真の下見）。
+// 毎回ちがう見本の URL を返すまねを用意する。放す（revokeObjectURL）ことは、テストの中で vi.spyOn で確かめる
+if (typeof URL.createObjectURL !== 'function') {
+  let count = 0
+  URL.createObjectURL = () => `blob:test/${++count}`
+  URL.revokeObjectURL = () => {}
+}
+
 // テストのたびに、描いた画面を片付ける（Vitest の globals を使っていないので、自動では片付かない。#32）
 afterEach(() => {
   cleanup()

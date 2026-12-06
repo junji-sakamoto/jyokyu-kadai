@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import type { HelpfulState } from '@/api/helpfuls'
 import type { Review } from '@/api/reviews'
 import HelpfulButton from '@/components/HelpfulButton.vue'
+import ReviewPhoto from '@/components/ReviewPhoto.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatDate, formatDateTime, formatFullDate, formatRelative } from '@/utils/datetime'
 
@@ -11,7 +12,8 @@ import { formatDate, formatDateTime, formatFullDate, formatRelative } from '@/ut
  * レビューの表示（S-3、S-4、S-5 で共通。docs/画面設計.md 7章）。
  * detail：S-4 の形（書籍名は見出し、日時は正確な形、感想は全文）
  *
- * 後の段階で足すもの：写真（段階4）、書いた人を押して S-5 を開く（段階5）
+ * 写真があれば、書籍名・星の行の横（スマートフォンと S-4 では感想の上）に出す（#73）。
+ * 後の段階で足すもの：書いた人を押して S-5 を開く（段階5）
  *
  * 「参考になった」はほかの人のレビューだけボタンにし、自分のレビューは数だけを出す（機能定義書 03 2章。#61）。
  * 付けた・取り消したあとの数と、レビューが消されていたことを親に知らせる
@@ -82,20 +84,23 @@ onBeforeUnmount(() => observer?.disconnect())
       </template>
     </div>
 
-    <div>
-      <h1 v-if="detail" class="book-title">『{{ review.bookTitle }}』</h1>
-      <RouterLink v-else :to="detailLink" class="book-title">『{{ review.bookTitle }}』</RouterLink>
-      <span v-if="review.author" class="book-author">{{ review.author }}</span>
-      <div class="rating-line">
-        <span class="rating">
-          <span class="stars" role="img" :aria-label="`星${review.rating}つ（5段階）`">{{
-            '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating)
-          }}</span>
-          <span class="stars-text" aria-hidden="true">星{{ review.rating }}つ</span>
-        </span>
-        <span v-if="review.status === 'READING'" class="badge badge-reading">読書中</span>
-        <span v-else class="badge badge-finished">読了 {{ finishedText }}</span>
+    <div class="review-head" :class="{ 'review-head-detail': detail }">
+      <div class="review-head-text">
+        <h1 v-if="detail" class="book-title">『{{ review.bookTitle }}』</h1>
+        <RouterLink v-else :to="detailLink" class="book-title">『{{ review.bookTitle }}』</RouterLink>
+        <span v-if="review.author" class="book-author">{{ review.author }}</span>
+        <div class="rating-line">
+          <span class="rating">
+            <span class="stars" role="img" :aria-label="`星${review.rating}つ（5段階）`">{{
+              '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating)
+            }}</span>
+            <span class="stars-text" aria-hidden="true">星{{ review.rating }}つ</span>
+          </span>
+          <span v-if="review.status === 'READING'" class="badge badge-reading">読書中</span>
+          <span v-else class="badge badge-finished">読了 {{ finishedText }}</span>
+        </div>
       </div>
+      <ReviewPhoto v-if="review.photoUrl" :url="review.photoUrl" :book-title="review.bookTitle" :detail="detail" />
     </div>
 
     <p ref="body" class="review-body" :class="{ clamp: !detail }">{{ review.body }}</p>

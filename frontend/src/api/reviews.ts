@@ -6,7 +6,7 @@ export type ReadingStatus = 'READING' | 'FINISHED'
 
 /**
  * サーバーが返すレビューの形（docs/機能定義書/02_読書レビューとタイムライン.md 7章）。
- * 日時は世界標準時の ISO 8601 の文字列。写真（photoUrl）は段階4、helpfulByMe は段階3で使う
+ * 日時は世界標準時の ISO 8601 の文字列。photoUrl は写真を見せる期限付き（1時間）の URL で、写真がなければ null（機能定義書 05 4.4）
  */
 export interface Review {
   id: string
@@ -45,13 +45,17 @@ export function fetchReview(id: string): Promise<Review> {
   return apiRequest<Review>('GET', `/reviews/${encodeURIComponent(id)}`)
 }
 
-/** 投稿と修正で送るもの（docs/機能定義書/02_読書レビューとタイムライン.md 4.1）。写真は段階4で足す */
+/** 投稿と修正で送るもの（docs/機能定義書/02_読書レビューとタイムライン.md 4.1） */
 export interface ReviewInput {
   bookTitle: string
   author: string
   status: ReadingStatus
   rating: number
   body: string
+  /** 付ける（差しかえる）写真。なければ送らない（機能定義書 05 4.3） */
+  photo?: File
+  /** 修正で今の写真を外すときだけ true */
+  removePhoto?: boolean
 }
 
 /** multipart/form-data にする（サーバーの窓口がこの形で受け取る。7章） */
@@ -62,6 +66,8 @@ function toFormData(input: ReviewInput): FormData {
   form.append('status', input.status)
   form.append('rating', String(input.rating))
   form.append('body', input.body)
+  if (input.photo) form.append('photo', input.photo)
+  if (input.removePhoto) form.append('removePhoto', 'true')
   return form
 }
 

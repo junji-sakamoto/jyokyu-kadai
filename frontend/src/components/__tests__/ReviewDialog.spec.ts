@@ -1,4 +1,4 @@
-// S-9 レビューのダイアログ（docs/テスト設計/05_画面の部品.md RV-01〜12。docs/画面設計.md 12.2・13章）
+// S-9 レビューのダイアログ（docs/テスト設計/05_画面の部品.md RV-01〜17。docs/画面設計.md 12.2・13章）
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
@@ -226,5 +226,90 @@ describe('ReviewDialog', () => {
     await waitFor(() => expect(within(confirmDialog()).getByRole('button', { name: '破棄する' })).toHaveClass('button-danger'))
     await u.click(within(confirmDialog()).getByRole('button', { name: '破棄する' }))
     await waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+  describe('写真（#73）', () => {
+    const photoInput = () => document.querySelector<HTMLInputElement>('#review-photo-input') as HTMLInputElement
+    const jpeg = () => new File(['x'], 'book.jpg', { type: 'image/jpeg' })
+    const withPhoto: Review = { ...existing, photoUrl: 'https://s3.example/old.jpg' }
+
+    it('RV-13 作る形で写真を選ぶと、レビューと一緒に photo として送る', async () => {
+      vi.mocked(reviewsApi.createReview).mockResolvedValue({ ...existing, id: '8' })
+      const { u } = setup()
+      await fill(u)
+      await u.upload(photoInput(), jpeg())
+      expect(screen.getByRole('img', { name: '写真の下見' })).toBeInTheDocument()
+      await u.click(submit())
+      expect(reviewsApi.createReview).toHaveBeenCalledWith(expect.objectContaining({ photo: expect.any(File) }))
+      expect(vi.mocked(reviewsApi.createReview).mock.calls[0]?.[0]).not.toHaveProperty('removePhoto')
+    })
+
+    it('RV-14 写真だけを変えても、「キャンセル」で破棄を確かめる', async () => {
+      const { u, onClose } = setup(withPhoto)
+      await u.click(screen.getByRole('button', { name: '写真を外す' }))
+      await u.click(screen.getByRole('button', { name: 'キャンセル' }))
+      expect(await screen.findByText('入力した内容を破棄しますか？')).toBeInTheDocument()
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('RV-15 編集の形：今の写真を下見に出す。変えずに保存すると写真の項目は送らず、外して保存すると removePhoto を送る', async () => {
+      vi.mocked(reviewsApi.updateReview).mockResolvedValue(withPhoto)
+      const { u } = setup(withPhoto)
+      expect(screen.getByRole('img', { name: '写真の下見' })).toHaveAttribute('src', 'https://s3.example/old.jpg')
+      await u.click(submit('保存'))
+      const kept = vi.mocked(reviewsApi.updateReview).mock.calls[0]?.[1]
+      expect(kept).not.toHaveProperty('photo')
+      expect(kept).not.toHaveProperty('removePhoto')
+
+      vi.mocked(reviewsApi.updateReview).mockClear()
+      setup(withPhoto)
+      const dialogs = screen.getAllByRole('dialog', { name: 'レビューを編集' })
+      const second = dialogs[dialogs.length - 1] as HTMLElement
+      await u.click(within(second).getByRole('button', { name: '写真を外す' }))
+      await u.click(within(second).getByRole('button', { name: '保存' }))
+      expect(reviewsApi.updateReview).toHaveBeenCalledWith('7', expect.objectContaining({ removePhoto: true }))
+    })
+
+    it('RV-16 サーバーが写真の問題（errors.photo）を返したら欄の下に出し、写真の欄を選ぶ。413 は「写真は5MBまでです」', async () => {
+      vi.mocked(reviewsApi.createReview).mockRejectedValueOnce(
+        new ApiError({
+          status: 400,
+          code: 'VALIDATION_FAILED',
+          detail: '入力',
+          errors: { photo: ['写真は JPEG、PNG、WebP のどれかにしてください'] },
+        }),
+      )
+      const { u, onClose } = setup()
+      await fill(u)
+      await u.upload(photoInput(), jpeg())
+      await u.click(submit())
+      const button = screen.getByRole('button', { name: '写真を変える' })
+      expect(button).toHaveAccessibleDescription('写真は JPEG、PNG、WebP のどれかにしてください')
+      await waitFor(() => expect(button).toHaveFocus())
+      expect(onClose).not.toHaveBeenCalled()
+
+      // 取り次ぎが ProblemDetail でない形で 413 を返しても、写真の欄に出す
+      vi.mocked(reviewsApi.createReview).mockRejectedValueOnce(new ApiError({ status: 413, code: 'UNKNOWN', detail: '処理できませんでした' }))
+      await u.click(submit())
+      expect(button).toHaveAccessibleDescription('写真は5MBまでです')
+      // 写真を選び直したら、サーバーの理由は消す
+      await u.upload(photoInput(), jpeg())
+      expect(screen.queryByText('写真は5MBまでです')).not.toBeInTheDocument()
+    })
+
+    it('RV-17 写真を送っていて 503 なら「写真を保存できませんでした」。写真がなければ「投稿できませんでした」', async () => {
+      const unavailable = new ApiError({ status: 503, code: 'SERVICE_UNAVAILABLE', detail: 'ただいま', errorId: 'e9' })
+      vi.mocked(reviewsApi.createReview).mockRejectedValue(unavailable)
+      const { u } = setup()
+      await fill(u)
+      await u.click(submit())
+      expect(screen.getByRole('alert')).toHaveTextContent('投稿できませんでした。もう一度お試しください（エラー番号：e9）')
+
+      await u.upload(photoInput(), jpeg())
+      await u.click(submit())
+      expect(screen.getByRole('alert')).toHaveTextContent('写真を保存できませんでした。もう一度お試しください（エラー番号：e9）')
+      // 入力した内容は残す
+      expect(body()).toHaveValue('面白かった')
+      expect(screen.getByRole('img', { name: '写真の下見' })).toBeInTheDocument()
+    })
   })
 })

@@ -682,3 +682,129 @@ button.action[aria-disabled='true'] {
     width: 100%;
   }
 }
+
+/* ===== #73：写真（docs/機能定義書/05_写真.md、画面設計 7章・8章・12.2） ===== */
+
+/* 書籍名・星の行と、写真を横に並べる（パソコンの一覧） */
+.review-head {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+}
+
+.review-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.review-photo {
+  flex: 0 0 96px;
+}
+
+.review-photo img,
+.review-photo-failed {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  height: 96px;
+  width: 100%;
+}
+
+.review-photo img {
+  display: block;
+  object-fit: cover;
+}
+
+/* 読み込めなかったときの、薄い色の枠（05 5章） */
+.review-photo-failed {
+  align-items: center;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  display: flex;
+  font-size: 0.8rem;
+  justify-content: center;
+  margin: 0;
+  padding: 4px;
+  text-align: center;
+}
+
+/* S-4 とスマートフォンでは、写真を感想の上に、列の幅いっぱいに出す */
+.review-head-detail {
+  flex-direction: column;
+}
+
+.review-head-detail .review-photo {
+  flex-basis: auto;
+  margin-top: 8px;
+  width: 100%;
+}
+
+.review-head-detail .review-photo img {
+  height: auto;
+  max-height: 480px;
+  object-fit: contain;
+}
+
+.review-head-detail .review-photo-failed {
+  height: 160px;
+}
+
+@media (max-width: 767px) {
+  .review-head {
+    flex-direction: column;
+  }
+
+  .review-photo {
+    flex-basis: auto;
+    margin-top: 8px;
+    width: 100%;
+  }
+
+  .review-photo img {
+    height: auto;
+    max-height: 320px;
+  }
+}
+
+/* S-9 の写真の欄 */
+.field-label {
+  font-weight: bold;
+  margin: 0 0 4px;
+}
+
+.photo-field {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.photo-preview {
+  position: relative;
+}
+
+.photo-preview img {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  display: block;
+  height: 96px;
+  object-fit: cover;
+  width: 96px;
+}
+
+.photo-remove {
+  align-items: center;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  color: var(--color-text);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  height: 28px;
+  justify-content: center;
+  padding: 0;
+  position: absolute;
+  right: -10px;
+  top: -10px;
+  width: 28px;
+}
