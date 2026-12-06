@@ -1,4 +1,4 @@
-// S-9 の写真の欄（docs/テスト設計/05_画面の部品.md PF-01〜07。根拠：画面設計 12.2、機能定義書 05 4.5）
+// S-9 の写真の欄（docs/テスト設計/05_画面の部品.md PF-01〜08。根拠：画面設計 12.2、機能定義書 05 4.5）
 import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -109,5 +109,14 @@ describe('PhotoField', () => {
     const url = preview()?.getAttribute('src')
     view.unmount()
     expect(revoke).toHaveBeenCalledWith(url)
+  })
+
+  it('PF-08 ファイルを選ぶ画面を閉じたときの cancel は、外側（ダイアログ）へ伝えない（#76）', () => {
+    setup()
+    const outside = vi.fn<() => void>()
+    document.addEventListener('cancel', outside)
+    fileInput().dispatchEvent(new Event('cancel', { bubbles: true }))
+    document.removeEventListener('cancel', outside)
+    expect(outside).not.toHaveBeenCalled()
   })
 })
