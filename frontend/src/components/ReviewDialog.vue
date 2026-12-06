@@ -174,7 +174,14 @@ function onClose(): void {
 </script>
 
 <template>
-  <dialog ref="dialog" class="dialog dialog-wide" aria-labelledby="review-dialog-title" @cancel.prevent="cancel" @close="onClose">
+  <!-- Esc の cancel は、ダイアログ自身の合図だけを受け取る（中の入力欄から伝わってきたものは使わない。#76） -->
+  <dialog
+    ref="dialog"
+    class="dialog dialog-wide"
+    aria-labelledby="review-dialog-title"
+    @cancel.self.prevent="cancel"
+    @close="onClose"
+  >
     <h2 id="review-dialog-title">{{ editing ? 'レビューを編集' : 'レビューを書く' }}</h2>
 
     <TextField

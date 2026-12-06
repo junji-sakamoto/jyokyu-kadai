@@ -1,4 +1,4 @@
-// S-9 レビューのダイアログ（docs/テスト設計/05_画面の部品.md RV-01〜17。docs/画面設計.md 12.2・13章）
+// S-9 レビューのダイアログ（docs/テスト設計/05_画面の部品.md RV-01〜18。docs/画面設計.md 12.2・13章）
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
@@ -310,6 +310,20 @@ describe('ReviewDialog', () => {
       // 入力した内容は残す
       expect(body()).toHaveValue('面白かった')
       expect(screen.getByRole('img', { name: '写真の下見' })).toBeInTheDocument()
+    })
+
+    it('RV-18 中の部品から伝わってきた cancel では閉じず、破棄も確かめない。ダイアログ自身の Esc は今までどおり（#76）', async () => {
+      const { u, onClose } = setup()
+      photoInput().dispatchEvent(new Event('cancel', { bubbles: true }))
+      body().dispatchEvent(new Event('cancel', { bubbles: true }))
+      await u.type(title(), '本')
+      body().dispatchEvent(new Event('cancel', { bubbles: true }))
+      expect(reviewDialog().open).toBe(true)
+      expect(onClose).not.toHaveBeenCalled()
+      expect(screen.queryByText('入力した内容を破棄しますか？')).not.toBeInTheDocument()
+
+      pressEscape(reviewDialog())
+      expect(await screen.findByText('入力した内容を破棄しますか？')).toBeInTheDocument()
     })
   })
 })

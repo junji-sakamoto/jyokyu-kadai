@@ -93,7 +93,19 @@ defineExpose({ focus })
       >
         {{ previewUrl ? '写真を変える' : '写真を選ぶ' }}
       </button>
-      <input :id="`${id}-input`" ref="input" type="file" hidden :accept="PHOTO_TYPES.join(',')" @change="onChange" />
+      <!--
+        ファイルを選ぶ画面を閉じると、入力欄は cancel の合図を出し、それは外側へ伝わる。
+        包んでいるダイアログが Esc と取りちがえないように、ここで止める（#76）
+      -->
+      <input
+        :id="`${id}-input`"
+        ref="input"
+        type="file"
+        hidden
+        :accept="PHOTO_TYPES.join(',')"
+        @change="onChange"
+        @cancel.stop
+      />
     </div>
     <p v-if="shownError" :id="errorId" class="field-error">{{ shownError }}</p>
   </div>
