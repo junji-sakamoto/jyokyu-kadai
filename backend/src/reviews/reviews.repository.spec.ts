@@ -1,5 +1,5 @@
 /**
- * ReviewsRepository のテスト（docs/テスト設計/01_リポジトリ.md RR-01〜10）。
+ * ReviewsRepository のテスト（docs/テスト設計/01_リポジトリ.md RR-01〜11）。
  * 使い捨ての MySQL（Testcontainers）に実際に読み書きする。npm run test:e2e で流れる。
  */
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -83,6 +83,26 @@ describe('ReviewsRepository', () => {
       at.toISOString(),
     ]);
     expect(await repo.update(999n, { editedAt: at })).toBeNull();
+  });
+
+  it('RR-11 写真のキーを変えると、置きかえた前のキーを返す。同時に2回変えても、前のキーは重ならず消え残らない。ないなら null（#79）', async () => {
+    const at = new Date('2026-12-06T01:00:00.000Z');
+    const review = await repo.create(userId, content({ imageKey: 'k0' }), at);
+    const first = await repo.updateWithPhoto(review.id, { editedAt: at, imageKey: 'k1' });
+    expect([first?.review.imageKey, first?.previousImageKey]).toEqual(['k1', 'k0']);
+
+    // 同時に2回差しかえる：どちらかが k1 を置きかえ、もう一方はその新しいキーを置きかえる
+    const [a, b] = await Promise.all([
+      repo.updateWithPhoto(review.id, { editedAt: at, imageKey: 'a' }),
+      repo.updateWithPhoto(review.id, { editedAt: at, imageKey: 'b' }),
+    ]);
+    const last = (await repo.findById(review.id))?.imageKey;
+    // 置きかえられたキー（消す写真）と今のキーを合わせると、k1・a・b がちょうど1回ずつ
+    const keys = [a?.previousImageKey, b?.previousImageKey, last];
+    expect(keys).toHaveLength(3);
+    expect(keys).toEqual(expect.arrayContaining(['k1', 'a', 'b']));
+
+    expect(await repo.updateWithPhoto(999n, { editedAt: at, imageKey: null })).toBeNull();
   });
 
   it('RR-09 ステータスは、今のステータスが合うときだけ変わる。合わなければ何も変えずに今のものを返す。ないなら null（#57）', async () => {

@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 export const PHOTO_URL_EXPIRES_IN = 60 * 60;
 
 /**
- * S3 とのやり取り（保存、削除、期限付きの URL）。S3 を使う処理はここだけにする（docs/非機能要件.md 103行目）。
+ * S3 とのやり取り（保存、削除、期限付きの URL）。S3 を使う処理はここだけにする（docs/非機能要件.md 7章「写真の保存の差し替え」）。
  * - S3_ENDPOINT があれば、そこ（手元とテストでは LocalStack）につなぐ。AWS では空にして、本物の S3 を使う
  * - LocalStack ではバケット名をホスト名に入れられないので、パスに入れる形（path-style）にする
  * - LocalStack はアクセスキーを確かめないので、決まった見本の値を渡す。AWS ではタスクロールの権限を使う（キーを置かない）

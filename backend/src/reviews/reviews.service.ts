@@ -58,19 +58,21 @@ export class ReviewsService {
 
   /**
    * F-27 修正。edited_at を今にする（4.6）。写真は、送られてきたものに差しかえるか、removePhoto で外す（機能定義書 05 4.3）。
-   * どちらも、データベースを変えられたあとで、古い写真を S3 から消す（先に消すと、変えられなかったときに写真のないレビューが残る）
+   * どちらも、データベースを変えられたあとで、古い写真を S3 から消す（先に消すと、変えられなかったときに写真のないレビューが残る）。
+   * 消す古い写真は、確かめたときに読んだものではなく、リポジトリが本当に置きかえたもの（同時に変えられても消え残らない。#79）
    */
   async update(userId: bigint, id: bigint, input: ReviewInputDto, photo?: Uint8Array): Promise<ReviewWithUser> {
     if (photo && input.removePhoto) throw new AppException('BAD_REQUEST');
     const review = await this.findOwn(userId, id);
     const now = new Date();
     const newKey = photo ? await this.photos.save(photo, now) : null;
-    // 写真を変えないときは undefined にして、image_key に触らない
-    const imageKey = newKey ?? (input.removePhoto ? null : undefined);
-    const updated = await this.withPhotoUndo(newKey, () =>
-      this.save(id, { ...this.contentOf(input), finishedAt: finishedAtFor(review, input.status, now), editedAt: now, imageKey }),
+    const content = { ...this.contentOf(input), finishedAt: finishedAtFor(review, input.status, now), editedAt: now };
+    // 写真を変えないときは、image_key に触らない
+    if (!newKey && !input.removePhoto) return this.save(id, content);
+    const { review: updated, previousImageKey } = await this.withPhotoUndo(newKey, () =>
+      this.saveWithPhoto(id, { ...content, imageKey: newKey }),
     );
-    if (imageKey !== undefined && review.imageKey) await this.photos.remove(review.imageKey);
+    if (previousImageKey) await this.photos.remove(previousImageKey);
     return updated;
   }
 
@@ -111,8 +113,18 @@ export class ReviewsService {
     return updated;
   }
 
+  /** 写真のキーも変えて直し、置きかえた前のキーも返す。確かめたあとで消されていたら NOT_FOUND */
+  private async saveWithPhoto(
+    id: bigint,
+    data: Parameters<ReviewsRepository['updateWithPhoto']>[1],
+  ): Promise<{ review: ReviewWithUser; previousImageKey: string | null }> {
+    const updated = await this.reviews.updateWithPhoto(id, data);
+    if (!updated) throw new AppException('NOT_FOUND');
+    return updated;
+  }
+
   /** レビューを保存する。失敗したら、先に S3 に置いた写真（key）を消してから、エラーをそのまま投げる（機能定義書 05 4.6） */
-  private async withPhotoUndo(key: string | null, write: () => Promise<ReviewWithUser>): Promise<ReviewWithUser> {
+  private async withPhotoUndo<T>(key: string | null, write: () => Promise<T>): Promise<T> {
     try {
       return await write();
     } catch (error) {
