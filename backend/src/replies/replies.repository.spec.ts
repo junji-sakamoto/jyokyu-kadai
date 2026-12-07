@@ -23,7 +23,9 @@ describe('RepliesRepository', () => {
     await resetDatabase(prisma);
     const user = (name: string) =>
       prisma.user.create({ data: { email: `${name}@example.com`, passwordHash: 'x', username: name, displayName: name } });
-    [alice, bob] = (await Promise.all([user('alice'), user('bob')])).map((u) => u.id) as [bigint, bigint];
+    // 1人ずつ作る。表を空にした直後に users へ同時に足すと、まれにデッドロックになる（#82）
+    alice = (await user('alice')).id;
+    bob = (await user('bob')).id;
     reviewId = (await prisma.review.create({ data: { userId: alice, bookTitle: '本', rating: 4, body: '感想' } })).id;
   });
 
