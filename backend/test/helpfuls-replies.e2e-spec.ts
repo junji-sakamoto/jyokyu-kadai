@@ -75,7 +75,10 @@ describe('参考になったと返信 (e2e)', () => {
 
   beforeEach(async () => {
     await resetDatabase(prisma);
-    [alice, bob, carol] = await Promise.all([signUp('alice'), signUp('bob'), signUp('carol')]);
+    // 1人ずつ登録する。表を空にした直後に users へ同時に足すと、まれにデッドロックになる（#82）
+    alice = await signUp('alice');
+    bob = await signUp('bob');
+    carol = await signUp('carol');
     reviewId = await postReview(alice);
   });
 
