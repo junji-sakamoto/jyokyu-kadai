@@ -10,8 +10,10 @@ import { defineConfig, devices } from '@playwright/test'
  */
 export default defineConfig({
   testDir: './e2e',
-  timeout: 30 * 1000,
-  expect: { timeout: 5000 },
+  // 手元（Windows）だけ長く待つ。E2E を流しているあいだ、新しいつなぎを作った処理が約10秒止まることがある（#81）。
+  // サーバー・画面・Chrome のどれでも起き、Linux の GitHub Actions では起きないので、CI は短いまま
+  timeout: (process.env.CI ? 30 : 60) * 1000,
+  expect: { timeout: process.env.CI ? 5000 : 15_000 },
   // test.only を残したまま GitHub Actions で流したら、失敗にする
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
