@@ -1,4 +1,4 @@
-// S-5 プロフィール（本棚）（docs/テスト設計/05_画面の部品.md PV-01〜11。docs/画面設計.md 9章、docs/機能定義書/06_プロフィール・本棚・フォロー.md 4.1・4.2）
+// S-5 プロフィール（本棚）（docs/テスト設計/05_画面の部品.md PV-01〜12。docs/画面設計.md 9章、docs/機能定義書/06_プロフィール・本棚・フォロー.md 4.1・4.2）
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
@@ -85,6 +85,8 @@ async function setup(path = '/users/suzuki'): Promise<{ router: Router; user: Re
       { path: '/reviews/:id', name: 'review', component: { template: '<p>詳細</p>' } },
       { path: '/users/:username', name: 'profile', component: ProfileView, props: true },
       { path: '/settings/profile', name: 'profile-edit', component: { template: '<p>編集</p>' } },
+      { path: '/users/:username/following', name: 'following', component: { template: '<p>フォロー中の一覧</p>' } },
+      { path: '/users/:username/followers', name: 'followers', component: { template: '<p>フォロワーの一覧</p>' } },
     ],
   })
   await router.push(path)
@@ -135,6 +137,7 @@ describe('ProfileView（S-5）', () => {
     expect(await screen.findByRole('link', { name: 'プロフィールを編集' })).toHaveAttribute('href', '/settings/profile')
     expect(screen.queryByText('フォローされています')).not.toBeInTheDocument()
     expect(screen.queryByText(/技術書/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^フォロー/ })).not.toBeInTheDocument()
   })
 
   it('PV-03 初めは「読書中」のタブ。タブには件数を出し、選んでいるタブに印（aria-current）を付ける', async () => {
@@ -257,5 +260,28 @@ describe('ProfileView（S-5）', () => {
     expect(screen.getByRole('heading', { name: '佐藤健' })).toBeInTheDocument()
     expect(usersApi.fetchShelf).toHaveBeenCalledTimes(1)
     expect(usersApi.fetchShelf).toHaveBeenCalledWith('sato', 'reading', null)
+  })
+
+  it('PV-12 他人にはフォローボタン。押すとフォロワー数を合わせる。フォロー数・フォロワー数は S-7 へのリンク（#90）', async () => {
+    vi.mocked(usersApi.fetchProfile).mockResolvedValue(profile())
+    vi.mocked(usersApi.fetchShelf).mockResolvedValue(page([]))
+    vi.mocked(usersApi.follow).mockResolvedValue({ following: true, followerCount: 11 })
+    vi.mocked(usersApi.unfollow).mockResolvedValue({ following: false, followerCount: 10 })
+    const { user } = await setup()
+    await screen.findByRole('heading', { name: '鈴木花子' })
+    expect(screen.getByRole('link', { name: '2 フォロー中' })).toHaveAttribute('href', '/users/suzuki/following')
+    expect(screen.getByRole('link', { name: '10 フォロワー' })).toHaveAttribute('href', '/users/suzuki/followers')
+
+    await user.click(screen.getByRole('button', { name: 'フォロー' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'フォロー中' })).toBeInTheDocument())
+    expect(screen.getByRole('link', { name: '11 フォロワー' })).toBeInTheDocument()
+    expect(usersApi.follow).toHaveBeenCalledWith('suzuki')
+
+    await user.click(screen.getByRole('button', { name: 'フォロー中' }))
+    const dialog = screen.getByRole('dialog', { name: '鈴木花子さんのフォローを解除しますか？' })
+    await user.click(within(dialog).getByRole('button', { name: '解除する' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'フォロー' })).toBeInTheDocument())
+    expect(screen.getByRole('link', { name: '10 フォロワー' })).toBeInTheDocument()
+    expect(usersApi.unfollow).toHaveBeenCalledWith('suzuki')
   })
 })

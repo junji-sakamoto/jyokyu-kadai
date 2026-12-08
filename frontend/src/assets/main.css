@@ -863,12 +863,15 @@ button.action[aria-disabled='true'] {
   margin: 0;
 }
 
+/* 札は途中で割らず、入らなければまとめて次の行へ送る（#90） */
 .followed-by {
   background: var(--color-surface);
   border-radius: 4px;
+  display: inline-block;
   font-size: 0.8rem;
   margin-left: 6px;
   padding: 0 6px;
+  white-space: nowrap;
 }
 
 .profile-bio {
@@ -885,6 +888,64 @@ button.action[aria-disabled='true'] {
 
 .profile-stats strong {
   margin-right: 2px;
+}
+
+/* フォロー数・フォロワー数は S-7 へのリンク。文字の色のまま、重ねたら下線（#90） */
+.profile-stats a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.profile-stats a:hover {
+  text-decoration: underline;
+}
+
+/* ===== S-7 フォロー中・フォロワー一覧（docs/画面設計.md 11章。mock/style.css と同じ形。#90） ===== */
+.user-list {
+  list-style: none;
+  padding-bottom: 6px;
+  padding-top: 6px;
+}
+
+.user-row {
+  align-items: flex-start;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 10px 0;
+}
+
+.user-row:first-child {
+  border-top: none;
+}
+
+.user-row-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 自己紹介は2行まで出し、長いときは「…」で省く */
+.user-row-bio {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--color-muted);
+  display: -webkit-box;
+  font-size: 0.9rem;
+  line-clamp: 2;
+  margin: 2px 0 0;
+  overflow: hidden;
+}
+
+/* フォローボタンは、送っているあいだ押せないように見せる */
+.button[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.user-row .button,
+.profile-head .button {
+  flex-shrink: 0;
 }
 
 /* ===== S-6 プロフィール編集（docs/画面設計.md 10章。#88） ===== */

@@ -3,12 +3,13 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { ApiError } from '@/api/client'
 import type { Review } from '@/api/reviews'
-import { fetchProfile, fetchShelf, type Profile, type Shelf } from '@/api/users'
+import { fetchProfile, fetchShelf, type FollowState, type Profile, type Shelf } from '@/api/users'
 import BackLink from '@/components/BackLink.vue'
+import FollowButton from '@/components/FollowButton.vue'
 import ReviewDialog from '@/components/ReviewDialog.vue'
 import ReviewItem from '@/components/ReviewItem.vue'
 import { useReviewActions } from '@/composables/useReviewActions'
-import { useReviewList } from '@/composables/useReviewList'
+import { REVIEW_FOCUS, usePagedList } from '@/composables/usePagedList'
 import { useAuthStore } from '@/stores/auth'
 import { formatYearMonth } from '@/utils/datetime'
 
@@ -17,7 +18,7 @@ import { formatYearMonth } from '@/utils/datetime'
  * 上にプロフィール、下に「読書中」「読了」のタブと、そのタブのレビューを20件ずつ出す。
  * 選んだタブは URL に残す（?shelf=finished）。タブを選んでいなければ「読書中」、ただし読書中が0件で読了が1件以上なら「読了」。
  * 自分のレビューは、S-3 と同じく直す・ステータスを変える・消すができる。
- * 後の PR で足すもの：フォローボタン、フォロー数・フォロワー数から S-7 へのリンク（段階5の③）
+ * 他人にはフォローボタンを出し、フォロー数・フォロワー数は S-7 へのリンクにする（#90）
  */
 const props = defineProps<{ username: string }>()
 
@@ -50,13 +51,22 @@ const section = useTemplateRef<HTMLElement>('section')
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const footer = useTemplateRef<HTMLElement>('footer')
 
-const list = useReviewList({
+const list = usePagedList<Review>({
   fetchPage: (cursor) => fetchShelf(props.username, shelf.value, cursor),
   footer,
   section,
   heading,
+  focusSelector: REVIEW_FOCUS,
 })
-const { state, moreState, reviews, nextCursor, retryMore } = list
+const { state, moreState, items: reviews, nextCursor, retryMore } = list
+
+/** フォローボタンが変えた状態を、ボタンとフォロワー数に写す */
+function followChanged(next: FollowState): void {
+  const p = profile.value
+  if (!p) return
+  p.followedByMe = next.following
+  p.followerCount = next.followerCount
+}
 
 /** タブの件数を1つ増やす・減らす（ステータスを変えた、消したとき） */
 function addCount(status: Review['status'], delta: number): void {
@@ -151,12 +161,24 @@ const emptyText = computed(() => (shelf.value === 'finished' ? '読了した本�
             <span v-if="profile.followsMe" class="followed-by">フォローされています</span>
           </div>
           <RouterLink v-if="isMine" :to="{ name: 'profile-edit' }" class="button button-small">プロフィールを編集</RouterLink>
+          <FollowButton
+            v-else
+            :username="profile.username"
+            :display-name="profile.displayName"
+            :following="profile.followedByMe"
+            :follower-count="profile.followerCount"
+            @update="followChanged"
+          />
         </div>
         <p v-if="profile.bio" class="profile-bio">{{ profile.bio }}</p>
         <p class="hint">{{ formatYearMonth(profile.createdAt) }}から利用しています</p>
         <div class="profile-stats">
-          <span><strong>{{ profile.followingCount }}</strong> フォロー中</span>
-          <span><strong>{{ profile.followerCount }}</strong> フォロワー</span>
+          <RouterLink :to="{ name: 'following', params: { username: profile.username } }"
+            ><strong>{{ profile.followingCount }}</strong> フォロー中</RouterLink
+          >
+          <RouterLink :to="{ name: 'followers', params: { username: profile.username } }"
+            ><strong>{{ profile.followerCount }}</strong> フォロワー</RouterLink
+          >
           <span>読了 <strong>{{ profile.finishedCount }}</strong>冊</span>
         </div>
       </div>
