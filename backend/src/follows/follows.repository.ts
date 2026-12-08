@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { ReviewCursor } from '../reviews/review-cursor.js';
+import type { KeysetCursor } from '../common/pagination/keyset-cursor.js';
 
 /** 一覧に出すユーザーの項目（機能定義書 06 7章） */
 const LISTED_USER = { select: { id: true, username: true, displayName: true, bio: true } } as const;
@@ -68,7 +68,7 @@ export class FollowsRepository {
    * その人がフォローしている人（機能定義書 06 4.5）。フォローした日時の新しい順（同じなら相手の ID の大きい順）に limit 人まで。
    * 続きの印は、フォローした日時と相手の ID の組
    */
-  async findFollowing(userId: bigint, cursor: ReviewCursor | null, limit: number): Promise<FollowEntry[]> {
+  async findFollowing(userId: bigint, cursor: KeysetCursor | null, limit: number): Promise<FollowEntry[]> {
     const rows = await this.prisma.follow.findMany({
       where: { followerId: userId, ...(cursor ? olderThan('followeeId', cursor) : {}) },
       orderBy: [{ createdAt: 'desc' }, { followeeId: 'desc' }],
@@ -79,7 +79,7 @@ export class FollowsRepository {
   }
 
   /** その人をフォローしている人。並び順と続きの印は findFollowing と同じ */
-  async findFollowers(userId: bigint, cursor: ReviewCursor | null, limit: number): Promise<FollowEntry[]> {
+  async findFollowers(userId: bigint, cursor: KeysetCursor | null, limit: number): Promise<FollowEntry[]> {
     const rows = await this.prisma.follow.findMany({
       where: { followeeId: userId, ...(cursor ? olderThan('followerId', cursor) : {}) },
       orderBy: [{ createdAt: 'desc' }, { followerId: 'desc' }],
@@ -106,6 +106,6 @@ export class FollowsRepository {
 }
 
 /** キーセット方式の条件：続きの印の1行より古いもの（フォローした日時、同じなら相手の ID で比べる） */
-function olderThan(otherColumn: 'followeeId' | 'followerId', cursor: ReviewCursor) {
+function olderThan(otherColumn: 'followeeId' | 'followerId', cursor: KeysetCursor) {
   return { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, [otherColumn]: { lt: cursor.id } }] };
 }

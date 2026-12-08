@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AppException } from '../common/errors/app.exception.js';
 import type { User } from '../generated/prisma/client.js';
-import { decodeCursor, toPage, type Page, type ReviewCursor } from '../reviews/review-cursor.js';
+import { decodeCursor, toPage, type Page, type KeysetCursor } from '../common/pagination/keyset-cursor.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { FollowsRepository, type FollowEntry, type ListedUser } from './follows.repository.js';
 
@@ -71,7 +71,7 @@ export class FollowsService {
     viewerId: bigint,
     username: string,
     cursorText: string | undefined,
-    find: (userId: bigint, cursor: ReviewCursor | null, limit: number) => Promise<FollowEntry[]>,
+    find: (userId: bigint, cursor: KeysetCursor | null, limit: number) => Promise<FollowEntry[]>,
   ): Promise<Page<ListedUserForViewer>> {
     const owner = await this.findUser(username);
     const cursor = cursorText === undefined ? null : decodeCursor(cursorText);

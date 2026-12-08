@@ -40,6 +40,8 @@ npm run start:dev    # http://localhost:3000 で起動する（変更すると�
 | `src/auth/`、`src/users/` | 新規登録とログイン（段階1） |
 | `src/reviews/` | 読書レビューとタイムライン（段階2） |
 | `src/helpfuls/`、`src/replies/` | 参考になったと返信（段階3） |
+| `src/photos/` | レビューの写真（段階4）。形式を確かめ、位置情報などを取り除いて S3 に置く |
+| `src/profiles/`、`src/follows/` | プロフィールと本棚、フォロー（段階5） |
 | `prisma/schema.prisma` | テーブルの形 |
 | `prisma7.config.ts` | Prisma の道具の設定（接続先） |
 | `test/` | 窓口のテスト（e2e） |

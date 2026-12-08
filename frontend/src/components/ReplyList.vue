@@ -14,7 +14,7 @@ import { formatDateTime, formatRelative } from '@/utils/datetime'
  * 古い順に20件出し、下までスクロールすると次の20件を足す。続きがなくなっても何も出さない（画面設計 4章）。
  * 自分の返信にだけ「削除」を出し、S-8 で確かめてから消す。消したら新しい返信数を親に知らせる。
  *
- * 後の段階で足すもの：表示名を押して S-5 を開く（段階5）
+ * 表示名と @ID は、押すとその人の S-5 を開くリンクにする（機能定義書 06 4.6）。
  */
 const props = defineProps<{ reviewId: string }>()
 const emit = defineEmits<{ count: [replyCount: number]; gone: []; stale: [] }>()

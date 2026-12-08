@@ -5,7 +5,7 @@ import type { ReviewInputDto } from './dto/review-input.dto.js';
 import type { TimelineTab } from './dto/list-reviews.query.js';
 import { SHELF_STATUS, type Shelf } from './dto/shelf.query.js';
 import type { ReadingStatus } from './reading-status.js';
-import { decodeCursor, toPage, type Page } from './review-cursor.js';
+import { decodeCursor, toPage, type Page } from '../common/pagination/keyset-cursor.js';
 import { ReviewsRepository, type ReviewForViewer, type ReviewWithUser } from './reviews.repository.js';
 
 /** タイムラインと本棚に一度に出す数（docs/機能定義書/02_読書レビューとタイムライン.md 4.4、06 4.2） */
@@ -46,6 +46,11 @@ export class ReviewsService {
     // 読了のレビューには、いつも読了の日時がある（CHECK 制約。データ設計 2.3）。?? は型のためだけの備え
     const dateOf = (review: ReviewForViewer) => (status === 'FINISHED' ? (review.finishedAt ?? review.createdAt) : review.createdAt);
     return toPage(rows, PAGE_SIZE, (last) => ({ createdAt: dateOf(last), id: last.id }));
+  }
+
+  /** プロフィールに出す本棚の件数（読書中と読了。機能定義書 06 4.1） */
+  countShelves(userId: bigint): Promise<{ readingCount: number; finishedCount: number }> {
+    return this.reviews.countShelves(userId);
   }
 
   /** F-26 レビューの詳細 */

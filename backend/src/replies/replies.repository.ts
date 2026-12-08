@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { lockReview } from '../prisma/lock-review.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { ReviewCursor } from '../reviews/review-cursor.js';
+import type { KeysetCursor } from '../common/pagination/keyset-cursor.js';
 
 /** 返信と一緒に読む、返信した人の項目（画面に返す分だけ） */
 const WITH_USER = { user: { select: { id: true, username: true, displayName: true } } } as const;
@@ -28,7 +28,7 @@ export class RepliesRepository {
    * 返信の一覧（キーセット方式。古い順に limit 件まで。データ設計 3章の索引 (review_id, created_at, id) を使う）。
    * 続きの印があれば、その1件より新しいもの：created_at > ? OR (created_at = ? AND id > ?)
    */
-  findPage(reviewId: bigint, cursor: ReviewCursor | null, limit: number): Promise<ReplyWithUser[]> {
+  findPage(reviewId: bigint, cursor: KeysetCursor | null, limit: number): Promise<ReplyWithUser[]> {
     return this.prisma.reply.findMany({
       where: {
         reviewId,

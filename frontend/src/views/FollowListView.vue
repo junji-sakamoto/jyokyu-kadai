@@ -12,7 +12,8 @@ import { useAuthStore } from '@/stores/auth'
  * S-7 フォロー中・フォロワー一覧（docs/画面設計.md 11章、docs/機能定義書/06_プロフィール・本棚・フォロー.md 4.5）。
  * /users/{@ID}/following はその人がフォローしている人、/users/{@ID}/followers はその人をフォローしている人。
  * フォローした日の新しい順に20人ずつ出し、下までスクロールすると続きを読む。
- * 見出しの表示名はプロフィールを読んで出す。いない人なら「このユーザーは見つかりません」
+ * 見出しの表示名はプロフィールを読んで出す。いない人なら「このユーザーは見つかりません」。
+ * 一覧はプロフィールを読めてから読む（いない人の一覧を読みに行かない）
  */
 const props = defineProps<{ username: string; kind: FollowList }>()
 
@@ -31,7 +32,7 @@ const { state, moreState, items: users, retryMore } = list
 /** 何回目のプロフィールの読み込みか。別の人の一覧へ続けて移ったとき、前の遅れた返事で見出しを上書きしないため */
 let seq = 0
 
-async function loadProfile(): Promise<void> {
+async function load(): Promise<void> {
   const mine = ++seq
   profileState.value = 'loading'
   try {
@@ -42,23 +43,22 @@ async function loadProfile(): Promise<void> {
   } catch (error) {
     if (mine !== seq) return
     profileState.value = error instanceof ApiError && error.status === 404 ? 'notFound' : 'error'
+    return
   }
-}
-
-function load(): void {
-  void loadProfile()
   void list.loadFirst()
 }
 
-// 別の人やタブへ移ったら読み直す。見出しはタブを変えても同じなので、人が変わったときだけ読む
+// 別の人へ移ったらプロフィールから読み直す。見出しはタブを変えても同じなので、タブだけなら一覧だけ読む
 watch(
   () => props.username,
-  () => load(),
+  () => void load(),
   { immediate: true },
 )
 watch(
   () => props.kind,
-  () => void list.loadFirst(),
+  () => {
+    if (profileState.value === 'ready') void list.loadFirst()
+  },
 )
 
 /** フォローボタンが変えた状態を、その人の行に写す */

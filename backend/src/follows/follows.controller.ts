@@ -2,7 +2,7 @@ import { Controller, Delete, Get, HttpCode, HttpStatus, Param, Put, Query } from
 import { ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { User } from '../generated/prisma/client.js';
-import type { Page } from '../reviews/review-cursor.js';
+import type { Page } from '../common/pagination/keyset-cursor.js';
 import { ListFollowsQuery } from './dto/list-follows.query.js';
 import { toFollowUserResponse, type FollowUserPageResponse } from './follow-user.response.js';
 import { FollowsService, type FollowState, type ListedUserForViewer } from './follows.service.js';
