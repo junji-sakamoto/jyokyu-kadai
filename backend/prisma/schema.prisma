@@ -28,6 +28,10 @@ model User {
   reviews       Review[]
   replies       Reply[]
   helpfuls      Helpful[]
+  /// この人がフォローしている（follows.follower_id がこの人）
+  following     Follow[]       @relation("follower")
+  /// この人をフォローしている（follows.followee_id がこの人）
+  followers     Follow[]       @relation("followee")
 
   @@map("users")
 }
@@ -93,6 +97,22 @@ model Helpful {
   // データ設計 3章：レビューを消したときの連鎖削除
   @@index([reviewId])
   @@map("helpfuls")
+}
+
+/// フォロー（データ設計 2.6）。主キー (follower_id, followee_id) で、同じ人を2回フォローできないようにする。
+/// 「自分をフォローできない」は、MySQL では CHECK 制約にできない（CASCADE の外部キーの列）ので、サーバーで止める
+model Follow {
+  followerId BigInt   @map("follower_id") @db.UnsignedBigInt
+  followeeId BigInt   @map("followee_id") @db.UnsignedBigInt
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  follower   User     @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followee   User     @relation("followee", fields: [followeeId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followeeId])
+  // データ設計 3章：フォロワーの一覧、フォロー中の一覧（どちらもフォローした日時の新しい順）
+  @@index([followeeId, createdAt(sort: Desc)])
+  @@index([followerId, createdAt(sort: Desc)])
+  @@map("follows")
 }
 
 /// ログインのリフレッシュトークン（データ設計 2.7）。トークンそのものではなく SHA-256 のハッシュを持つ。

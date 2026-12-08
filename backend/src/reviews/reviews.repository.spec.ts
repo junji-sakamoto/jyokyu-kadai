@@ -1,5 +1,5 @@
 /**
- * ReviewsRepository のテスト（docs/テスト設計/01_リポジトリ.md RR-01〜11）。
+ * ReviewsRepository のテスト（docs/テスト設計/01_リポジトリ.md RR-01〜14）。
  * 使い捨ての MySQL（Testcontainers）に実際に読み書きする。npm run test:e2e で流れる。
  */
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -170,5 +170,60 @@ describe('ReviewsRepository', () => {
     expect(await repo.findForViewer(999n, bob.id)).toBeNull();
     // 返す形に helpfuls の行そのものは残さない
     expect(await repo.findForViewer(older?.id ?? 0n, bob.id)).not.toHaveProperty('helpfuls');
+  });
+
+  describe('段階5（#86）', () => {
+    /** 2人目のユーザーを作る */
+    const another = (name: string) =>
+      prisma.user.create({ data: { email: `${name}@example.com`, passwordHash: 'x', username: name, displayName: name } });
+
+    it('RR-12 「フォロー中」は、自分とフォローしている人のレビューだけ。続きの印でも同じ', async () => {
+      const bob = await another('bob');
+      const carol = await another('carol');
+      await prisma.follow.create({ data: { followerId: userId, followeeId: bob.id } });
+      const at = (minute: number) => new Date(Date.UTC(2026, 11, 8, 0, minute));
+      const mine = await repo.create(userId, content(), at(1));
+      const bobs = await repo.create(bob.id, content(), at(2));
+      await repo.create(carol.id, content(), at(3));
+      const ids = (rows: { id: bigint }[]) => rows.map((r) => r.id);
+      expect(ids(await repo.findPage(null, 10, userId, 'following'))).toEqual([bobs.id, mine.id]);
+      expect(ids(await repo.findPage({ createdAt: bobs.createdAt, id: bobs.id }, 10, userId, 'following'))).toEqual([mine.id]);
+      // carol は誰もフォローしていないので、自分のレビューだけ
+      expect((await repo.findPage(null, 10, carol.id, 'following')).map((r) => r.userId)).toEqual([carol.id]);
+      expect(await repo.findPage(null, 10, userId, 'all')).toHaveLength(3);
+    });
+
+    it('RR-13 本棚は、その人のそのステータスだけ。読書中は投稿の新しい順、読了は読了の新しい順（同じなら ID の大きい順）。続きの印で重ならない', async () => {
+      const bob = await another('bob');
+      const at = (minute: number) => new Date(Date.UTC(2026, 11, 8, 0, minute));
+      const reading = await repo.create(userId, content(), at(1));
+      // 投稿の順と、読了の順を変える。読了の日時が同じ2件も作る
+      const f1 = await repo.create(userId, content({ status: 'FINISHED', finishedAt: at(30) }), at(2));
+      const f2 = await repo.create(userId, content({ status: 'FINISHED', finishedAt: at(10) }), at(3));
+      const f3 = await repo.create(userId, content({ status: 'FINISHED', finishedAt: at(10) }), at(4));
+      await repo.create(bob.id, content({ status: 'FINISHED', finishedAt: at(50) }), at(5));
+      const ids = (rows: { id: bigint }[]) => rows.map((r) => r.id);
+      expect(ids(await repo.findShelfPage(userId, 'READING', null, 10, userId))).toEqual([reading.id]);
+      expect(ids(await repo.findShelfPage(userId, 'FINISHED', null, 10, userId))).toEqual([f1.id, f3.id, f2.id]);
+      const first = await repo.findShelfPage(userId, 'FINISHED', null, 2, userId);
+      const last = first.at(-1);
+      const rest = await repo.findShelfPage(
+        userId,
+        'FINISHED',
+        { createdAt: last?.finishedAt ?? new Date(), id: last?.id ?? 0n },
+        2,
+        userId,
+      );
+      expect([...ids(first), ...ids(rest)]).toEqual([f1.id, f3.id, f2.id]);
+      expect(await repo.findShelfPage(bob.id, 'READING', null, 10, userId)).toEqual([]);
+    });
+
+    it('RR-14 本棚のタブの件数を数える。レビューがなければ0', async () => {
+      const bob = await another('bob');
+      await seed([new Date(), new Date()]);
+      await repo.create(userId, content({ status: 'FINISHED', finishedAt: new Date() }), new Date());
+      expect(await repo.countShelves(userId)).toEqual({ readingCount: 2, finishedCount: 1 });
+      expect(await repo.countShelves(bob.id)).toEqual({ readingCount: 0, finishedCount: 0 });
+    });
   });
 });

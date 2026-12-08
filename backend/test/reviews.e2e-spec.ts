@@ -178,8 +178,8 @@ describe('読書レビューとタイムライン (e2e)', () => {
       expect(second).toEqual({ items: [expect.objectContaining({ bookTitle: '本0' })], nextCursor: null });
     });
 
-    it('AR-11 「フォロー中」（段階5）と知らないタブは 400', async () => {
-      const res = await as(alice).get('/api/reviews?tab=following').expect(400);
+    it('AR-11 知らないタブは 400（「フォロー中」は段階5で足した。AF-08。#86）', async () => {
+      const res = await as(alice).get('/api/reviews?tab=friends').expect(400);
       expect(res.body.errors.tab).toEqual(['知らないタブです']);
     });
 

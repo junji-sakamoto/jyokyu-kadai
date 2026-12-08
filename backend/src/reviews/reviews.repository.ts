@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { TimelineTab } from './dto/list-reviews.query.js';
 import type { ReadingStatus } from './reading-status.js';
 import type { ReviewCursor } from './review-cursor.js';
 
@@ -18,6 +19,14 @@ export type ReviewForViewer = ReviewWithUser & { helpfulByMe: boolean };
  * Prisma は、読んだレビューの ID でまとめて1回だけ helpfuls を調べる（1件ずつ調べない。データ設計 4.1。#59）
  */
 const forViewer = (viewerId: bigint) => ({ ...WITH_USER, helpfuls: { where: { userId: viewerId }, select: { userId: true } } });
+
+/**
+ * キーセット方式の条件（データ設計 4.1）：続きの印の1件より古いもの。
+ * column < ? OR (column = ? AND id < ?)。行の値の組で比べる書き方は、索引を使えないことがあるので分けて書く
+ */
+function olderThan(column: 'createdAt' | 'finishedAt', cursor: ReviewCursor): Prisma.ReviewWhereInput {
+  return { OR: [{ [column]: { lt: cursor.createdAt } }, { [column]: cursor.createdAt, id: { lt: cursor.id } }] };
+}
 
 function toViewerForm({ helpfuls, ...review }: ReviewWithUser & { helpfuls: unknown[] }): ReviewForViewer {
   return { ...review, helpfulByMe: helpfuls.length > 0 };
@@ -45,16 +54,53 @@ export class ReviewsRepository {
 
   /**
    * タイムライン（キーセット方式。データ設計 4.1）。新しい順に limit 件まで。
-   * 続きの印があれば、その1件より古いもの：created_at < ? OR (created_at = ? AND id < ?)
+   * 続きの印があれば、その1件より古いもの：created_at < ? OR (created_at = ? AND id < ?)。
+   * following なら、見ている人と、その人がフォローしている人のレビューだけ（user_id IN (…)。機能定義書 02 4.3、#86）
    */
-  async findPage(cursor: ReviewCursor | null, limit: number, viewerId: bigint): Promise<ReviewForViewer[]> {
+  async findPage(cursor: ReviewCursor | null, limit: number, viewerId: bigint, tab: TimelineTab = 'all'): Promise<ReviewForViewer[]> {
+    const authors = tab === 'following' ? { userId: { in: [viewerId, ...(await this.followeeIdsOf(viewerId))] } } : {};
     const rows = await this.prisma.review.findMany({
-      where: cursor ? { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] } : {},
+      where: { ...authors, ...(cursor ? olderThan('createdAt', cursor) : {}) },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
       include: forViewer(viewerId),
     });
     return rows.map(toViewerForm);
+  }
+
+  /**
+   * 本棚（機能定義書 06 4.2）。その人の、そのステータスのレビューを limit 件まで。
+   * 読書中は投稿した日時の新しい順、読了は読了した日時の新しい順（同じなら ID の大きい順）。
+   * 続きの印の日時は、読書中なら投稿した日時、読了なら読了した日時
+   */
+  async findShelfPage(
+    userId: bigint,
+    status: ReadingStatus,
+    cursor: ReviewCursor | null,
+    limit: number,
+    viewerId: bigint,
+  ): Promise<ReviewForViewer[]> {
+    const dateColumn = status === 'FINISHED' ? 'finishedAt' : 'createdAt';
+    const rows = await this.prisma.review.findMany({
+      where: { userId, status, ...(cursor ? olderThan(dateColumn, cursor) : {}) },
+      orderBy: [{ [dateColumn]: 'desc' }, { id: 'desc' }],
+      take: limit,
+      include: forViewer(viewerId),
+    });
+    return rows.map(toViewerForm);
+  }
+
+  /** 本棚のタブの件数（機能定義書 06 4.1、4.2）。開いたときに数える */
+  async countShelves(userId: bigint): Promise<{ readingCount: number; finishedCount: number }> {
+    const groups = await this.prisma.review.groupBy({ by: ['status'], where: { userId }, _count: { _all: true } });
+    const countOf = (status: ReadingStatus) => groups.find((group) => group.status === status)?._count._all ?? 0;
+    return { readingCount: countOf('READING'), finishedCount: countOf('FINISHED') };
+  }
+
+  /** その人がフォローしている人の ID（タイムライン「フォロー中」のため） */
+  private async followeeIdsOf(followerId: bigint): Promise<bigint[]> {
+    const rows = await this.prisma.follow.findMany({ where: { followerId }, select: { followeeId: true } });
+    return rows.map((row) => row.followeeId);
   }
 
   findById(id: bigint): Promise<ReviewWithUser | null> {

@@ -33,4 +33,9 @@ export class UsersRepository {
   create(input: CreateUserInput): Promise<User> {
     return this.prisma.user.create({ data: input });
   }
+
+  /** プロフィール（表示名と自己紹介）を変える。updated_at は Prisma が今の日時にする（機能定義書 06 4.3） */
+  updateProfile(id: bigint, profile: { displayName: string; bio: string | null }): Promise<User> {
+    return this.prisma.user.update({ where: { id }, data: profile });
+  }
 }
