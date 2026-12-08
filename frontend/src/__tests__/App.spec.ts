@@ -1,4 +1,4 @@
-// 見出し（docs/テスト設計/05_画面の部品.md HD-01〜02）
+// 見出し（docs/テスト設計/05_画面の部品.md HD-01〜04）
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
@@ -15,7 +15,7 @@ async function setup(loggedIn: boolean) {
   const pinia = createPinia()
   setActivePinia(pinia)
   if (loggedIn) {
-    vi.mocked(authApi.login).mockResolvedValue({ id: '1', username: 'yamada', displayName: 'yamada' })
+    vi.mocked(authApi.login).mockResolvedValue({ id: '1', username: 'yamada', displayName: 'yamada', email: 'yamada@example.com' })
     await useAuthStore().login({ email: 'a', password: 'b' })
   }
   const router = createRouter({
@@ -23,6 +23,7 @@ async function setup(loggedIn: boolean) {
     routes: [
       { path: '/', component: { template: '<h1>タイムライン</h1>' } },
       { path: '/login', name: 'login', component: { template: '<h1>ログイン画面</h1>' } },
+      { path: '/users/:username', name: 'profile', component: { template: '<h1>本棚</h1>' } },
     ],
   })
   await router.push('/')
@@ -73,4 +74,12 @@ describe('App', () => {
     expect(authApi.logout).toHaveBeenCalledTimes(1)
     finish()
   })
+  it('HD-04 見出しの📚は、自分の本棚（S-5）へのリンク。読み上げの名前は「自分の本棚」（#88）', async () => {
+    const { router, u } = await setup(true)
+    const shelf = screen.getByRole('link', { name: '自分の本棚' })
+    expect(shelf).toHaveAttribute('href', '/users/yamada')
+    await u.click(shelf)
+    expect(router.currentRoute.value.fullPath).toBe('/users/yamada')
+  })
+
 })

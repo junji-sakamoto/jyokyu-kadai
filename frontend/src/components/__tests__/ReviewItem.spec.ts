@@ -1,4 +1,4 @@
-// レビューの表示（docs/テスト設計/05_画面の部品.md RI-01〜14。docs/画面設計.md 7章）
+// レビューの表示（docs/テスト設計/05_画面の部品.md RI-01〜15。docs/画面設計.md 7章）
 import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
@@ -36,12 +36,13 @@ const review = (over: Partial<Review> = {}): Review => ({
 async function setup(props: { review: Review; detail?: boolean; busy?: boolean }, me: string | null = null) {
   const pinia = createPinia()
   setActivePinia(pinia)
-  if (me) useAuthStore().user = { id: me, username: 'me', displayName: '私' }
+  if (me) useAuthStore().user = { id: me, username: 'me', displayName: '私', email: 'me@example.com' }
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: { template: '<p>タイムライン</p>' } },
       { path: '/reviews/:id', name: 'review', component: { template: '<p>詳細</p>' } },
+      { path: '/users/:username', name: 'profile', component: { template: '<p>プロフィール</p>' } },
     ],
   })
   await router.push('/')
@@ -191,4 +192,10 @@ describe('ReviewItem', () => {
     expect(screen.getByText('写真を読み込めませんでした')).toBeInTheDocument()
     expect(screen.getByText('大人になってから読むと、まったく違う本に見えた。')).toBeInTheDocument()
   })
+  it('RI-15 書いた人の表示名と @ID は、その人の S-5 へのリンク（F-67。#88）', async () => {
+    await setup({ review: review() })
+    const link = screen.getByRole('link', { name: /^山田太郎\s*@yamada_taro$/ })
+    expect(link).toHaveAttribute('href', '/users/yamada_taro')
+  })
+
 })

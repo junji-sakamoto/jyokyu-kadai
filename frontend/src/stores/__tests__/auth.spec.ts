@@ -1,4 +1,4 @@
-// ログイン中のユーザーのストア（docs/テスト設計/04_画面のロジック.md ST-01〜06）
+// ログイン中のユーザーのストア（docs/テスト設計/04_画面のロジック.md ST-01〜07）
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/api/auth'
@@ -7,7 +7,7 @@ import { useAuthStore } from '../auth'
 
 vi.mock('@/api/auth')
 
-const user = { id: '1', username: 'yamada', displayName: 'yamada' }
+const user = { id: '1', username: 'yamada', displayName: 'yamada', email: 'yamada@example.com' }
 const apiError = (status: number, code: string) => new ApiError({ status, code, detail: code })
 
 describe('useAuthStore', () => {
@@ -76,4 +76,14 @@ describe('useAuthStore', () => {
     expect(auth.user).toBeNull()
     expect(auth.sessionExpired).toBe(true)
   })
+  it('ST-07 プロフィールを編集したら、表示名だけを書きかえる。ログインしていなければ何もしない（#88）', async () => {
+    vi.mocked(authApi.login).mockResolvedValue(user)
+    const auth = useAuthStore()
+    auth.setDisplayName('山田太郎')
+    expect(auth.user).toBeNull()
+    await auth.login({ email: 'a', password: 'b' })
+    auth.setDisplayName('山田太郎')
+    expect(auth.user).toEqual({ ...user, displayName: '山田太郎' })
+  })
+
 })

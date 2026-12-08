@@ -39,13 +39,14 @@ const review = (over: Partial<Review> = {}): Review => ({
 async function setup(start: string[]) {
   const pinia = createPinia()
   setActivePinia(pinia)
-  useAuthStore().user = { id: '1', username: 'yamada', displayName: '山田' }
+  useAuthStore().user = { id: '1', username: 'yamada', displayName: '山田', email: 'yamada@example.com' }
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'home', component: { template: '<p>タイムライン</p>' } },
       { path: '/other', component: { template: '<p>ほかの画面</p>' } },
       { path: '/reviews/:id', name: 'review', component: ReviewDetailView, props: true },
+      { path: '/users/:username', name: 'profile', component: { template: '<p>プロフィール</p>' } },
     ],
   })
   for (const path of start) await router.push(path)

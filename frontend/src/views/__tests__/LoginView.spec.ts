@@ -11,7 +11,7 @@ import LoginView from '../LoginView.vue'
 
 vi.mock('@/api/auth')
 
-const user = { id: '1', username: 'yamada', displayName: 'yamada' }
+const user = { id: '1', username: 'yamada', displayName: 'yamada', email: 'yamada@example.com' }
 
 async function setup(path = '/login') {
   const pinia = createPinia()

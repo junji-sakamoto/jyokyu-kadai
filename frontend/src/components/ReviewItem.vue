@@ -38,6 +38,7 @@ const auth = useAuthStore()
 const isMine = computed(() => auth.user?.id === props.review.user.id)
 
 const detailLink = computed(() => ({ name: 'review', params: { id: props.review.id } }))
+const profileLink = computed(() => ({ name: 'profile', params: { username: props.review.user.username } }))
 const createdText = computed(() =>
   props.detail ? formatDateTime(props.review.createdAt) : formatRelative(props.review.createdAt),
 )
@@ -71,11 +72,11 @@ onBeforeUnmount(() => observer?.disconnect())
 <template>
   <article class="card review">
     <div class="review-meta">
-      <!-- 押して S-5 を開くのは、プロフィールの画面を作る段階5で足す -->
-      <span class="user-name">
+      <!-- 押すと、書いた人の S-5 を開く（F-67。#88） -->
+      <RouterLink :to="profileLink" class="user-name">
         <span class="display-name">{{ review.user.displayName }}</span>
         <span class="handle">@{{ review.user.username }}</span>
-      </span>
+      </RouterLink>
       <span aria-hidden="true">・</span>
       <time :datetime="review.createdAt" :title="formatDateTime(review.createdAt)">{{ createdText }}</time>
       <template v-if="review.editedAt">

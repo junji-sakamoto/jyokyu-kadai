@@ -44,9 +44,14 @@ describe('新規登録とログイン (e2e)', () => {
   });
 
   describe('新規登録', () => {
-    it('AC-01 新規登録すると 201 でユーザーを返し、2つの Cookie を付ける。表示名は @ID と同じ', async () => {
+    it('AC-01 新規登録すると 201 でユーザー（本人なのでメールアドレスも。#88）を返し、2つの Cookie を付ける。表示名は @ID と同じ', async () => {
       const res = await register().expect(201);
-      expect(res.body).toEqual({ id: expect.stringMatching(/^\d+$/), username: 'yamada_taro', displayName: 'yamada_taro' });
+      expect(res.body).toEqual({
+        id: expect.stringMatching(/^\d+$/),
+        username: 'yamada_taro',
+        displayName: 'yamada_taro',
+        email: 'yamada@example.com',
+      });
       expect(Object.keys(cookiesOf(res)).sort()).toEqual(['access_token', 'refresh_token']);
     });
 
@@ -130,7 +135,8 @@ describe('新規登録とログイン (e2e)', () => {
 
     it('AC-09 ログインできる（200）。メールの大文字と小文字は区別しない', async () => {
       const res = await login({ email: 'YAMADA@Example.com', password: valid.password }).expect(200);
-      expect(res.body.username).toBe('yamada_taro');
+      // 返すメールアドレスは、登録したときの小文字の形（#88）
+      expect(res.body).toMatchObject({ username: 'yamada_taro', email: 'yamada@example.com' });
       expect(Object.keys(cookiesOf(res)).sort()).toEqual(['access_token', 'refresh_token']);
     });
 
@@ -146,10 +152,10 @@ describe('新規登録とログイン (e2e)', () => {
       expect(res.body.errors.email).toEqual(['メールアドレスとパスワードを入力してください']);
     });
 
-    it('AC-11 ログインしていると /api/auth/me でユーザーが分かる。していないと 401（AUTH_REQUIRED）', async () => {
+    it('AC-11 ログインしていると /api/auth/me でユーザー（メールアドレスも）が分かる。していないと 401（AUTH_REQUIRED）', async () => {
       const access = pair(cookiesOf(await login({ email: valid.email, password: valid.password })).access_token);
       const me = await request(app.getHttpServer()).get('/api/auth/me').set('Cookie', access).expect(200);
-      expect(me.body).toEqual({ id: expect.any(String), username: 'yamada_taro', displayName: 'yamada_taro' });
+      expect(me.body).toEqual({ id: expect.any(String), username: 'yamada_taro', displayName: 'yamada_taro', email: 'yamada@example.com' });
       const anon = await request(app.getHttpServer()).get('/api/auth/me').expect(401);
       expect(anon.body.code).toBe('AUTH_REQUIRED');
     });

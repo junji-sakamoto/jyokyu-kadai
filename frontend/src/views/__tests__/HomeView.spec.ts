@@ -62,12 +62,13 @@ async function setup() {
   const pinia = createPinia()
   setActivePinia(pinia)
   // 一覧のレビューは、すべてログインしている人（id 1）が書いたもの
-  useAuthStore().user = { id: '1', username: 'yamada', displayName: '山田' }
+  useAuthStore().user = { id: '1', username: 'yamada', displayName: '山田', email: 'yamada@example.com' }
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: HomeView },
       { path: '/reviews/:id', name: 'review', component: { template: '<p>詳細</p>' } },
+      { path: '/users/:username', name: 'profile', component: { template: '<p>プロフィール</p>' } },
     ],
   })
   await router.push('/')
@@ -95,7 +96,8 @@ describe('HomeView（タイムライン）', () => {
     await setup()
     expect(screen.getByText('読み込み中…')).toBeInTheDocument()
     await waitFor(() => expect(titles()).toEqual(['『本3』', '『本2』', '『本1』']))
-    expect(reviewsApi.fetchTimeline).toHaveBeenCalledWith()
+    // 初めは続きの印なし（null）で読む
+    expect(reviewsApi.fetchTimeline).toHaveBeenCalledWith(null)
   })
 
   it('TL-02 続きがなければ「これ以上のレビューはありません」', async () => {

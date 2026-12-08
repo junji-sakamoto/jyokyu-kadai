@@ -14,3 +14,15 @@ export interface UserResponse {
 export function toUserResponse(user: Pick<User, 'id' | 'username' | 'displayName'>): UserResponse {
   return { id: user.id.toString(), username: user.username, displayName: user.displayName };
 }
+
+/**
+ * ログインしている本人だけに返す形（新規登録、ログイン、me）。メールアドレスも入れる（S-6 に出すため。#88）。
+ * ほかの人も読むレビュー・返信・プロフィールには、toUserResponse を使い、メールアドレスを入れない
+ */
+export interface MeResponse extends UserResponse {
+  email: string;
+}
+
+export function toMeResponse(user: Pick<User, 'id' | 'username' | 'displayName' | 'email'>): MeResponse {
+  return { ...toUserResponse(user), email: user.email };
+}

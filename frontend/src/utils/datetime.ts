@@ -44,6 +44,12 @@ export function formatFullDate(iso: string): string {
   return `${p.year}年${p.month}月${p.day}日`
 }
 
+/** 年と月（例：2026年12月）。プロフィールの「利用を始めた月」に使う（docs/画面設計.md 9章。#88） */
+export function formatYearMonth(iso: string): string {
+  const p = partsOf(new Date(iso))
+  return `${p.year}年${p.month}月`
+}
+
 /** 今年なら月日（12月1日）、去年より前なら年月日（2025年12月1日） */
 export function formatDate(iso: string, now: Date = new Date()): string {
   const p = partsOf(new Date(iso))

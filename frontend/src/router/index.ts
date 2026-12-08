@@ -2,6 +2,8 @@ import { createRouter, createWebHistory, type RouteLocationRaw, type RouteRecord
 import { useAuthStore } from '@/stores/auth'
 import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
+import ProfileEditView from '@/views/ProfileEditView.vue'
+import ProfileView from '@/views/ProfileView.vue'
 import ReviewDetailView from '@/views/ReviewDetailView.vue'
 import SignupView from '@/views/SignupView.vue'
 
@@ -18,6 +20,10 @@ export const routes: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: HomeView },
   // S-4 レビュー詳細
   { path: '/reviews/:id', name: 'review', component: ReviewDetailView, props: true },
+  // S-5 プロフィール（本棚）。選んだタブは ?shelf=finished（docs/画面設計.md 9章。#88）
+  { path: '/users/:username', name: 'profile', component: ProfileView, props: true },
+  // S-6 プロフィール編集（自分のものだけ。docs/画面設計.md 10章）
+  { path: '/settings/profile', name: 'profile-edit', component: ProfileEditView },
   { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/signup', name: 'signup', component: SignupView, meta: { guestOnly: true } },
 ]
