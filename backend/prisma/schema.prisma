@@ -62,9 +62,10 @@ model Review {
   replies      Reply[]
   helpfuls     Helpful[]
 
-  // データ設計 3章：タイムライン「全体」、「フォロー中」とプロフィール、本棚
+  // データ設計 3章：タイムライン（「全体」と「フォロー中」）、本棚の読書中（投稿日時の順）、本棚の読了（読了の日時の順）。
+  // 本棚の読書中の索引は、性能の確かめで並べ直し（filesort）が見つかったので、(user_id, created_at, id) から置きかえた（#96）
   @@index([createdAt(sort: Desc), id(sort: Desc)])
-  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, status, createdAt(sort: Desc), id(sort: Desc)])
   @@index([userId, status, finishedAt(sort: Desc), id(sort: Desc)])
   @@map("reviews")
 }
@@ -109,9 +110,10 @@ model Follow {
   followee   User     @relation("followee", fields: [followeeId], references: [id], onDelete: Cascade)
 
   @@id([followerId, followeeId])
-  // データ設計 3章：フォロワーの一覧、フォロー中の一覧（どちらもフォローした日時の新しい順）
-  @@index([followeeId, createdAt(sort: Desc)])
-  @@index([followerId, createdAt(sort: Desc)])
+  // データ設計 3章：フォロワーの一覧、フォロー中の一覧（どちらもフォローした日時の新しい順、同じなら相手の ID の大きい順）。
+  // 相手の ID まで索引に入れないと、並べ直し（filesort）になる（#96）
+  @@index([followeeId, createdAt(sort: Desc), followerId(sort: Desc)])
+  @@index([followerId, createdAt(sort: Desc), followeeId(sort: Desc)])
   @@map("follows")
 }
 

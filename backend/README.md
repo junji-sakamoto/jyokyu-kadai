@@ -24,6 +24,7 @@ npm run start:dev    # http://localhost:3000 で起動する（変更すると�
 | `npm run check` | Oxlint（警告も失敗にする）と型のチェック |
 | `npm test` | 単体テスト（Vitest） |
 | `npm run test:e2e` | 窓口のテスト（Vitest と Supertest）。使い捨ての MySQL を Testcontainers で立ち上げてから流す（Docker Desktop を起動しておく。ふだんの MySQL には触らない） |
+| `npm run test:perf` | 性能の確かめ。使い捨ての MySQL に見本のデータ（レビュー1万件など）を入れ、一覧の索引（`EXPLAIN`）、N+1、窓口の速さを確かめる（[テスト設計 07](../docs/テスト設計/07_性能.md)。約2分） |
 | `npm run build` | `dist` に組み立てる |
 | `npm run db:migrate` | `prisma/schema.prisma` の変更から SQL を作り、データベースに当てる |
 | `npm run db:studio` | ブラウザでデータベースの中身を見る |
@@ -44,4 +45,4 @@ npm run start:dev    # http://localhost:3000 で起動する（変更すると�
 | `src/profiles/`、`src/follows/` | プロフィールと本棚、フォロー（段階5） |
 | `prisma/schema.prisma` | テーブルの形 |
 | `prisma7.config.ts` | Prisma の道具の設定（接続先） |
-| `test/` | 窓口のテスト（e2e） |
+| `test/` | 窓口のテスト（e2e）。`test/perf/` は性能の確かめ（見本のデータと、索引・速さのテスト） |
