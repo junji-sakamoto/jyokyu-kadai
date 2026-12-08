@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, reactive, ref, useTemplateRef } from 'vue'
+import { RouterLink } from 'vue-router'
 import { ApiError } from '@/api/client'
 import { deleteReply, fetchReplies, type Reply } from '@/api/replies'
 import { useLoadMore } from '@/composables/useLoadMore'
@@ -140,10 +141,11 @@ async function remove(reply: Reply): Promise<void> {
     <template v-else>
       <article v-for="reply in replies" :key="reply.id" class="reply" tabindex="-1">
         <div class="reply-head">
-          <span class="user-name">
+          <!-- 押すと、返信した人の S-5 を開く（F-67。#88） -->
+          <RouterLink :to="{ name: 'profile', params: { username: reply.user.username } }" class="user-name">
             <span class="display-name">{{ reply.user.displayName }}</span>
             <span class="handle">@{{ reply.user.username }}</span>
-          </span>
+          </RouterLink>
           <span aria-hidden="true">・</span>
           <time :datetime="reply.createdAt" :title="formatDateTime(reply.createdAt)">{{
             formatRelative(reply.createdAt)

@@ -1,10 +1,12 @@
-// 返信の一覧（docs/テスト設計/05_画面の部品.md RL-01〜07。docs/画面設計.md 8章、docs/機能定義書/04_返信.md 4.2・4.3）
+// 返信の一覧（docs/テスト設計/05_画面の部品.md RL-01〜09。docs/画面設計.md 8章、docs/機能定義書/04_返信.md 4.2・4.3）
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import * as repliesApi from '@/api/replies'
+import type { User } from '@/api/auth'
 import type { Reply, ReplyPage } from '@/api/replies'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -14,10 +16,11 @@ import ReplyList from '../ReplyList.vue'
 vi.mock('@/api/replies')
 
 const NOW = new Date('2026-12-04T03:00:00.000Z')
-const ME = { id: '1', username: 'yamada', displayName: '山田' }
+// ログインしている本人（ストアにはメールアドレスも入る。#88）
+const ME = { id: '1', username: 'yamada', displayName: '山田', email: 'yamada@example.com' }
 const OTHER = { id: '2', username: 'sato', displayName: '佐藤' }
 
-const reply = (id: number, user = ME): Reply => ({
+const reply = (id: number, user: User = ME): Reply => ({
   id: String(id),
   reviewId: '7',
   user,
@@ -44,13 +47,24 @@ class FakeObserver {
   }
 }
 
+/** 名前のリンク（S-5）を作れるように渡すルーター（#88） */
+function profileRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { template: '<p>一覧</p>' } },
+      { path: '/users/:username', name: 'profile', component: { template: '<p>プロフィール</p>' } },
+    ],
+  })
+}
+
 function setup() {
   const pinia = createPinia()
   setActivePinia(pinia)
   useAuthStore().user = ME
   // 1件もなくなったときにフォーカスを移す、入力欄の代わり
   render({ template: '<textarea id="reply-body" aria-label="返信を入力"></textarea>' })
-  const result = render(ReplyList, { props: { reviewId: '7' }, global: { plugins: [pinia] } })
+  const result = render(ReplyList, { props: { reviewId: '7' }, global: { plugins: [pinia, profileRouter()] } })
   render(ConfirmDialog, { global: { plugins: [pinia] } })
   return { ...result, u: userEvent.setup() }
 }
@@ -196,7 +210,7 @@ describe('ReplyList', () => {
         setup: () => ({ list }),
         template: '<ReplyList :ref="(el) => { if (el) list.append = el.append }" review-id="7" />',
       },
-      { global: { plugins: [pinia] } },
+      { global: { plugins: [pinia, profileRouter()] } },
     )
     await waitFor(() => expect(bodies()).toEqual(['返信1']))
     list.append?.(reply(3))
@@ -208,4 +222,11 @@ describe('ReplyList', () => {
     list.append?.(reply(4))
     await waitFor(() => expect(bodies()).toEqual(['返信1', '返信2', '返信3', '返信4']))
   })
+  it('RL-09 返信した人の表示名と @ID は、その人の S-5 へのリンク（F-67。#88）', async () => {
+    vi.mocked(repliesApi.fetchReplies).mockResolvedValue(page([reply(1, OTHER)]))
+    setup()
+    await waitFor(() => expect(bodies()).toEqual(['返信1']))
+    expect(within(item('返信1')).getByRole('link', { name: /^佐藤\s*@sato$/ })).toHaveAttribute('href', '/users/sato')
+  })
+
 })

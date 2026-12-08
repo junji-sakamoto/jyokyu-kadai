@@ -249,6 +249,16 @@ a {
   gap: 4px 6px;
 }
 
+/* 表示名と @ID は、その人の S-5 へのリンク。マウスを重ねたら下線を出す（docs/画面設計.md 4章。#88） */
+.user-name {
+  text-decoration: none;
+}
+
+.user-name:hover .display-name,
+.user-name:hover .handle {
+  text-decoration: underline;
+}
+
 .display-name {
   color: var(--color-text);
   font-weight: bold;
@@ -807,4 +817,89 @@ button.action[aria-disabled='true'] {
   right: -10px;
   top: -10px;
   width: 28px;
+}
+
+/* ===== タブ（S-5 の本棚。mock/style.css と同じ形。#88） ===== */
+.tabs {
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  margin: 12px 0;
+}
+
+.tab {
+  border-bottom: 3px solid transparent;
+  color: var(--color-muted);
+  flex: 1;
+  font-weight: bold;
+  padding: 10px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.tab:hover {
+  background: var(--color-surface);
+}
+
+.tab[aria-current='page'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+/* ===== S-5 プロフィール（docs/画面設計.md 9章。#88） ===== */
+.profile-head {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.profile-who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-name {
+  font-size: 1.3rem;
+  margin: 0;
+}
+
+.followed-by {
+  background: var(--color-surface);
+  border-radius: 4px;
+  font-size: 0.8rem;
+  margin-left: 6px;
+  padding: 0 6px;
+}
+
+.profile-bio {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.profile-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.profile-stats strong {
+  margin-right: 2px;
+}
+
+/* ===== S-6 プロフィール編集（docs/画面設計.md 10章。#88） ===== */
+.profile-fixed {
+  display: grid;
+  gap: 4px 12px;
+  grid-template-columns: max-content 1fr;
+  margin: 16px 0 4px;
+}
+
+.profile-fixed dt {
+  color: var(--color-muted);
+}
+
+.profile-fixed dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }

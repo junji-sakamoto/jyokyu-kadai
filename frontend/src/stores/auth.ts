@@ -8,7 +8,7 @@ import { ApiError } from '@/api/client'
  * docs/機能定義書/01_新規登録とログイン.md 4.6
  */
 export const useAuthStore = defineStore('auth', () => {
-  const user = ref<authApi.User | null>(null)
+  const user = ref<authApi.Me | null>(null)
   /** サーバーに「今ログインしているのは誰か」をもう聞いたか */
   const loaded = ref(false)
   /** ログインの期限が切れて、ログイン画面へ移されたか（ログイン画面で文言を出す） */
@@ -49,11 +49,16 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** プロフィールを編集したら、表示名を合わせる（S-6。#88） */
+  function setDisplayName(displayName: string): void {
+    if (user.value) user.value = { ...user.value, displayName }
+  }
+
   /** トークンの出し直しもできなかったとき（api/client.ts から呼ばれる） */
   function markSessionExpired(): void {
     user.value = null
     sessionExpired.value = true
   }
 
-  return { user, loaded, sessionExpired, ensureLoaded, login, register, logout, markSessionExpired }
+  return { user, loaded, sessionExpired, ensureLoaded, login, register, logout, markSessionExpired, setDisplayName }
 })

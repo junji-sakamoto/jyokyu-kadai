@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import type { User } from '../generated/prisma/client.js';
-import { toUserResponse, type UserResponse } from '../users/user.response.js';
+import { toMeResponse, type MeResponse } from '../users/user.response.js';
 import { clearAuthCookies, REFRESH_TOKEN_COOKIE, setAuthCookies } from './auth-cookies.js';
 import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
@@ -30,20 +30,20 @@ export class AuthController {
   /** F-11 新規登録（201） */
   @Public()
   @Post('register')
-  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response): Promise<UserResponse> {
+  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response): Promise<MeResponse> {
     const { user, tokens } = await this.auth.register(dto);
     setAuthCookies(res, tokens, this.secureCookie);
-    return toUserResponse(user);
+    return toMeResponse(user);
   }
 
   /** F-13 ログイン（200。何も作らないので 201 ではない） */
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response): Promise<UserResponse> {
+  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response): Promise<MeResponse> {
     const { user, tokens } = await this.auth.login(dto);
     setAuthCookies(res, tokens, this.secureCookie);
-    return toUserResponse(user);
+    return toMeResponse(user);
   }
 
   /** F-13 トークンの出し直し（204）。失敗したら、2つの Cookie を消してから 401 を返す */
@@ -71,8 +71,8 @@ export class AuthController {
 
   /** F-16 ログイン中のユーザーを知る（200。していなければガードが 401） */
   @Get('me')
-  me(@CurrentUser() user: User): UserResponse {
-    return toUserResponse(user);
+  me(@CurrentUser() user: User): MeResponse {
+    return toMeResponse(user);
   }
 
   private refreshTokenOf(req: Request): string | undefined {

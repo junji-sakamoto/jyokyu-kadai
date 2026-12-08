@@ -7,7 +7,7 @@ import { authGuard } from '../index'
 
 vi.mock('@/api/auth')
 
-const user = { id: '1', username: 'yamada', displayName: 'yamada' }
+const user = { id: '1', username: 'yamada', displayName: 'yamada', email: 'yamada@example.com' }
 const route = (fullPath: string, guestOnly = false) => ({ fullPath, meta: { guestOnly } })
 
 describe('authGuard', () => {

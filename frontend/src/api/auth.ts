@@ -7,6 +7,14 @@ export interface User {
   displayName: string
 }
 
+/**
+ * ログインしている本人の形（新規登録、ログイン、me）。メールアドレスも付く（S-6 に出すため。#88）。
+ * ほかの人のレビューや返信の書いた人（User）には付かない
+ */
+export interface Me extends User {
+  email: string
+}
+
 export interface RegisterInput {
   email: string
   password: string
@@ -19,12 +27,12 @@ export interface LoginInput {
 }
 
 /** 新規登録（パスワード〈確認〉は画面だけで確かめるので、送らない） */
-export function register(input: RegisterInput): Promise<User> {
-  return apiRequest<User>('POST', '/auth/register', input)
+export function register(input: RegisterInput): Promise<Me> {
+  return apiRequest<Me>('POST', '/auth/register', input)
 }
 
-export function login(input: LoginInput): Promise<User> {
-  return apiRequest<User>('POST', '/auth/login', input)
+export function login(input: LoginInput): Promise<Me> {
+  return apiRequest<Me>('POST', '/auth/login', input)
 }
 
 export function logout(): Promise<void> {
@@ -32,6 +40,6 @@ export function logout(): Promise<void> {
 }
 
 /** ログイン中のユーザー。ログインしていなければ 401（AUTH_REQUIRED） */
-export function fetchMe(): Promise<User> {
-  return apiRequest<User>('GET', '/auth/me')
+export function fetchMe(): Promise<Me> {
+  return apiRequest<Me>('GET', '/auth/me')
 }

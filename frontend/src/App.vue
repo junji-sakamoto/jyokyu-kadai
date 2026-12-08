@@ -31,7 +31,13 @@ async function logout(): Promise<void> {
     <RouterLink to="/" class="app-title">読書記録 SNS</RouterLink>
     <nav class="header-nav" aria-label="メニュー">
       <RouterLink to="/" class="nav-icon" aria-label="ホーム" title="ホーム"><span aria-hidden="true">🏠</span></RouterLink>
-      <!-- 📚（自分の本棚）は、段階5で本棚の画面を作るときに足す -->
+      <RouterLink
+        :to="{ name: 'profile', params: { username: auth.user.username } }"
+        class="nav-icon"
+        aria-label="自分の本棚"
+        title="自分の本棚"
+        ><span aria-hidden="true">📚</span></RouterLink
+      >
       <button type="button" class="button button-small" :disabled="loggingOut" @click="logout">ログアウト</button>
     </nav>
   </header>

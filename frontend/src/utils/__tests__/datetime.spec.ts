@@ -1,6 +1,6 @@
-// 日時の出し方（docs/テスト設計/04_画面のロジック.md DT-01〜07。docs/画面設計.md 7章）
+// 日時の出し方（docs/テスト設計/04_画面のロジック.md DT-01〜08。docs/画面設計.md 7章）
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDateTime, formatFullDate, formatRelative } from '../datetime'
+import { formatDate, formatDateTime, formatFullDate, formatRelative, formatYearMonth } from '../datetime'
 
 /** 今：日本の時刻で 2026年12月4日 12:00（世界標準時 03:00） */
 const NOW = new Date('2026-12-04T03:00:00.000Z')
@@ -48,5 +48,14 @@ describe('日本の時刻に直す', () => {
   it('DT-07 年をまたいだ「今」から見ると、去年の日付は年月日', () => {
     const newYear = new Date('2026-12-31T15:00:00.000Z') // 日本では 2027年1月1日 0:00
     expect(formatDate('2026-12-31T14:59:00.000Z', newYear)).toBe('2026年12月31日')
+  })
+})
+
+describe('formatYearMonth', () => {
+  it('DT-08 年と月を、日本の時刻で出す（プロフィールの「利用を始めた月」。#88）', () => {
+    expect(formatYearMonth('2026-12-08T00:00:00.000Z')).toBe('2026年12月')
+    // 世界標準時では11月30日だが、日本では12月1日
+    expect(formatYearMonth('2026-11-30T15:00:00.000Z')).toBe('2026年12月')
+    expect(formatYearMonth('2026-11-30T14:59:59.999Z')).toBe('2026年11月')
   })
 })
