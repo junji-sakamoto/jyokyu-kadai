@@ -1,0 +1,105 @@
+# CD：AWS へのデプロイ（#100。中級の deploy.yml を写し、サーバーの組み立てを Gradle から Docker の多段の組み立てに直した）。
+# 手で始めたときだけ流す（GitHub の「Actions」→「deploy」→「Run workflow」）。AWS を片付けているあいだに勝手に流れないようにする。
+# アクセスキーは GitHub に置かない。OIDC で、Terraform が作ったロール（infra/github.tf）を一時的に借りる。
+# ロールを借りられるのは、main ブランチから動かしたときだけ。
+#
+# 使う GitHub の Secrets（値は infra で terraform output github_deploy_role_arn と deploy_settings）：
+#   AWS_DEPLOY_ROLE_ARN、ECR_REPOSITORY、ECS_CLUSTER、ECS_SERVICE、WEB_BUCKET、CLOUDFRONT_DISTRIBUTION_ID
+#
+# タスクの数が 0 のとき（初めて作った直後）は、イメージは上がるがタスクは 0 のまま。
+# 動かすときは、infra の terraform.tfvars で app_desired_count = 1 にして terraform apply
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 何をデプロイするか（api：サーバー、web：画面、all：両方）
+        type: choice
+        options: [all, api, web]
+        default: all
+
+permissions:
+  # OIDC の身分証を受け取るため
+  id-token: write
+  contents: read
+
+# デプロイは1つずつ（途中で止めない）
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-1
+
+jobs:
+  api:
+    name: サーバーをデプロイ（ECR、ECS）
+    if: inputs.target == 'all' || inputs.target == 'api'
+    # Fargate は Arm。sharp と Prisma の部品は組み立てるパソコンの CPU に合わせて入るので、
+    # まね（エミュレーション）ではなく、Arm のランナーでそのまま組み立てる（公開リポジトリは無料）
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: AWS のロールを借りる（OIDC）
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: ECR にログインする
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v4
+      - name: Arm のイメージを作って上げる（印：コミットと latest）
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          platforms: linux/arm64
+          provenance: false
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY }}:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY }}:latest
+      - name: タスクを入れかえ、元気になるのを待つ
+        run: |
+          aws ecs update-service --cluster "${{ secrets.ECS_CLUSTER }}" --service "${{ secrets.ECS_SERVICE }}" \
+            --force-new-deployment --query 'service.desiredCount' --output text
+          aws ecs wait services-stable --cluster "${{ secrets.ECS_CLUSTER }}" --services "${{ secrets.ECS_SERVICE }}"
+          aws ecs describe-services --cluster "${{ secrets.ECS_CLUSTER }}" --services "${{ secrets.ECS_SERVICE }}" \
+            --query 'services[0].[desiredCount,runningCount]' --output text
+
+  web:
+    name: 画面をデプロイ（S3、CloudFront）
+    if: inputs.target == 'all' || inputs.target == 'web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 画面を作る（npm run build）
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: AWS のロールを借りる（OIDC）
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: S3 に上げる
+        run: |
+          # 名前に印の付いたファイル（assets/）は中身が変わらないので、長くキャッシュしてよい
+          aws s3 sync frontend/dist/assets "s3://${{ secrets.WEB_BUCKET }}/assets" --delete \
+            --cache-control 'public, max-age=31536000, immutable' --only-show-errors
+          # index.html などは、入れかえたらすぐに新しいものを見せる
+          aws s3 sync frontend/dist "s3://${{ secrets.WEB_BUCKET }}" --delete --exclude 'assets/*' \
+            --cache-control 'no-cache' --only-show-errors
+      - name: CloudFront のキャッシュを消す
+        run: |
+          aws cloudfront create-invalidation --distribution-id "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --paths '/*' --query 'Invalidation.Status' --output text
