@@ -31,13 +31,19 @@ export interface ReviewPage {
   nextCursor: string | null
 }
 
+/** タイムラインのタブ（all＝全体、following＝自分とフォローしている人。機能定義書 02 4.3） */
+export type TimelineTab = 'all' | 'following'
+
 /**
- * タイムライン「全体」（F-24、F-25）。初めは続きの印を送らない。
+ * タイムライン（F-24、F-25、F-30）。初めは続きの印を送らない。「全体」はタブを送らない（サーバーの決めた値が all）。
  * 続きの印は、サーバーから受け取ったものをそのまま送り返す（中身は読まない。機能定義書 02 4.4）
  */
-export function fetchTimeline(cursor?: string | null): Promise<ReviewPage> {
-  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
-  return apiRequest<ReviewPage>('GET', `/reviews${query}`)
+export function fetchTimeline(cursor?: string | null, tab: TimelineTab = 'all'): Promise<ReviewPage> {
+  const query = new URLSearchParams()
+  if (tab === 'following') query.set('tab', 'following')
+  if (cursor) query.set('cursor', cursor)
+  const text = query.toString()
+  return apiRequest<ReviewPage>('GET', `/reviews${text ? `?${text}` : ''}`)
 }
 
 /** レビューの詳細（F-26）。ないときは 404（NOT_FOUND） */

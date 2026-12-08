@@ -1,13 +1,15 @@
-// S-3 タイムライン（docs/テスト設計/05_画面の部品.md TL-01〜15。docs/画面設計.md 4・7・12章）
+// S-3 タイムライン（docs/テスト設計/05_画面の部品.md TL-01〜17。docs/画面設計.md 4・7・12章）
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { ApiError } from '@/api/client'
 import * as helpfulsApi from '@/api/helpfuls'
 import * as reviewsApi from '@/api/reviews'
 import type { Review, ReviewPage } from '@/api/reviews'
+import * as usersApi from '@/api/users'
+import type { Profile } from '@/api/users'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -15,6 +17,7 @@ import HomeView from '../HomeView.vue'
 
 vi.mock('@/api/reviews')
 vi.mock('@/api/helpfuls')
+vi.mock('@/api/users')
 
 const review = (id: number): Review => ({
   id: String(id),
@@ -58,20 +61,37 @@ class FakeObserver {
   }
 }
 
-async function setup() {
+/** 自分のプロフィール（「フォロー中」のタブで、フォローしている人数を見る） */
+const me = (followingCount: number): Profile => ({
+  id: '1',
+  username: 'yamada',
+  displayName: '山田',
+  bio: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  followingCount,
+  followerCount: 0,
+  readingCount: 0,
+  finishedCount: 0,
+  followedByMe: false,
+  followsMe: false,
+})
+
+let router: Router
+
+async function setup(path = '/') {
   const pinia = createPinia()
   setActivePinia(pinia)
   // 一覧のレビューは、すべてログインしている人（id 1）が書いたもの
   useAuthStore().user = { id: '1', username: 'yamada', displayName: '山田', email: 'yamada@example.com' }
-  const router = createRouter({
+  router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', component: HomeView },
+      { path: '/', name: 'home', component: HomeView },
       { path: '/reviews/:id', name: 'review', component: { template: '<p>詳細</p>' } },
       { path: '/users/:username', name: 'profile', component: { template: '<p>プロフィール</p>' } },
     ],
   })
-  await router.push('/')
+  await router.push(path)
   await router.isReady()
   render(HomeView, { global: { plugins: [pinia, router] } })
   render(ConfirmDialog, { global: { plugins: [pinia] } })
@@ -92,12 +112,14 @@ describe('HomeView（タイムライン）', () => {
   })
 
   it('TL-01 読み込み中は「読み込み中…」。読めたら新しい順に出す', async () => {
-    vi.mocked(reviewsApi.fetchTimeline).mockResolvedValue(page(3, 3, null))
+    let respond: (value: ReviewPage) => void = () => {}
+    vi.mocked(reviewsApi.fetchTimeline).mockReturnValue(new Promise((resolve) => (respond = resolve)))
     await setup()
     expect(screen.getByText('読み込み中…')).toBeInTheDocument()
+    respond(page(3, 3, null))
     await waitFor(() => expect(titles()).toEqual(['『本3』', '『本2』', '『本1』']))
     // 初めは続きの印なし（null）で読む
-    expect(reviewsApi.fetchTimeline).toHaveBeenCalledWith(null)
+    expect(reviewsApi.fetchTimeline).toHaveBeenCalledWith(null, 'all')
   })
 
   it('TL-02 続きがなければ「これ以上のレビューはありません」', async () => {
@@ -113,7 +135,7 @@ describe('HomeView（タイムライン）', () => {
     expect(screen.queryByText('これ以上のレビューはありません')).not.toBeInTheDocument()
     fire(true)
     await waitFor(() => expect(titles()).toHaveLength(40))
-    expect(reviewsApi.fetchTimeline).toHaveBeenLastCalledWith('c1')
+    expect(reviewsApi.fetchTimeline).toHaveBeenLastCalledWith('c1', 'all')
     expect(new Set(titles()).size).toBe(40)
     expect(screen.getByText('これ以上のレビューはありません')).toBeInTheDocument()
   })
@@ -149,7 +171,7 @@ describe('HomeView（タイムライン）', () => {
     expect(reviewsApi.fetchTimeline).toHaveBeenCalledTimes(2)
     await user.click(screen.getByRole('button', { name: '再読み込み' }))
     await waitFor(() => expect(titles()).toHaveLength(40))
-    expect(reviewsApi.fetchTimeline).toHaveBeenLastCalledWith('c1')
+    expect(reviewsApi.fetchTimeline).toHaveBeenLastCalledWith('c1', 'all')
   })
 
   it('TL-06 初めに読めなかったら「タイムラインを読み込めませんでした」。「再読み込み」で読み直せる', async () => {
@@ -181,7 +203,7 @@ describe('HomeView（タイムライン）', () => {
     expect(observe).toHaveBeenCalled()
     fire(true)
     await waitFor(() => expect(titles()).toHaveLength(60))
-    expect(reviewsApi.fetchTimeline).toHaveBeenLastCalledWith('c2')
+    expect(reviewsApi.fetchTimeline).toHaveBeenLastCalledWith('c2', 'all')
   })
 
   /** 一覧の中の、書籍名のレビュー */
@@ -315,5 +337,56 @@ describe('HomeView（タイムライン）', () => {
     await user.click(within(item('本1')).getByRole('button', { name: '参考になった 0件' }))
     await waitFor(() => expect(titles()).toEqual(['『本3』', '『本2』']))
     expect(useToastStore().message).toBe('このレビューは削除されました')
+  })
+
+  it('TL-16 「全体」「フォロー中」のタブ。初めは「全体」。押すと URL に残し（/?tab=following）、そのタブで読み直す（F-30。#90）', async () => {
+    vi.mocked(reviewsApi.fetchTimeline).mockResolvedValue(page(1, 1, null))
+    vi.mocked(usersApi.fetchProfile).mockResolvedValue(me(2))
+    const user = await setup()
+    const tabs = screen.getByRole('navigation', { name: 'タイムライン' })
+    expect(within(tabs).getByRole('link', { name: '全体' })).toHaveAttribute('aria-current', 'page')
+    expect(within(tabs).getByRole('link', { name: 'フォロー中' })).not.toHaveAttribute('aria-current')
+    await waitFor(() => expect(reviewsApi.fetchTimeline).toHaveBeenCalledWith(null, 'all'))
+
+    await user.click(within(tabs).getByRole('link', { name: 'フォロー中' }))
+    await waitFor(() => expect(reviewsApi.fetchTimeline).toHaveBeenLastCalledWith(null, 'following'))
+    expect(router.currentRoute.value.fullPath).toBe('/?tab=following')
+    expect(within(tabs).getByRole('link', { name: 'フォロー中' })).toHaveAttribute('aria-current', 'page')
+
+    await user.click(within(tabs).getByRole('link', { name: '全体' }))
+    await waitFor(() => expect(reviewsApi.fetchTimeline).toHaveBeenLastCalledWith(null, 'all'))
+    expect(router.currentRoute.value.fullPath).toBe('/')
+  })
+
+  it('TL-17 「フォロー中」で誰もフォローしていなければ、自分のレビューの上に案内を出す。フォローしていれば、自分のプロフィールを読めなければ出さない（#90）', async () => {
+    const hint = '読書仲間をフォローすると、ここにレビューが表示されます'
+    vi.mocked(reviewsApi.fetchTimeline).mockResolvedValue(page(1, 1, null))
+    vi.mocked(usersApi.fetchProfile).mockResolvedValueOnce(me(0))
+    await setup('/?tab=following')
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+    expect(usersApi.fetchProfile).toHaveBeenCalledWith('yamada')
+    expect(titles()).toEqual(['『本1』'])
+    document.body.innerHTML = ''
+
+    // 1件もなければ、案内と「まだレビューはありません」
+    vi.mocked(reviewsApi.fetchTimeline).mockResolvedValue(page(0, 0, null))
+    vi.mocked(usersApi.fetchProfile).mockResolvedValueOnce(me(0))
+    await setup('/?tab=following')
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+    expect(screen.getByText('まだレビューはありません')).toBeInTheDocument()
+    document.body.innerHTML = ''
+
+    vi.mocked(usersApi.fetchProfile).mockResolvedValueOnce(me(3))
+    await setup('/?tab=following')
+    await screen.findByText('まだレビューはありません')
+    await waitFor(() => expect(usersApi.fetchProfile).toHaveBeenCalledTimes(3))
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    document.body.innerHTML = ''
+
+    vi.mocked(usersApi.fetchProfile).mockRejectedValueOnce(networkError())
+    await setup('/?tab=following')
+    await screen.findByText('まだレビューはありません')
+    await waitFor(() => expect(usersApi.fetchProfile).toHaveBeenCalledTimes(4))
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
   })
 })

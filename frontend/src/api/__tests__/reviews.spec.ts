@@ -1,4 +1,4 @@
-// レビューの窓口を、正しいメソッドとパスで呼ぶか（docs/テスト設計/04_画面のロジック.md RA-01〜09。docs/機能定義書/02_読書レビューとタイムライン.md 7章）
+// レビューの窓口を、正しいメソッドとパスで呼ぶか（docs/テスト設計/04_画面のロジック.md RA-01〜10。docs/機能定義書/02_読書レビューとタイムライン.md 7章）
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiRequest } from '../client'
 import { changeStatus, createReview, deleteReview, fetchReview, fetchTimeline, updateReview, type ReviewInput } from '../reviews'
@@ -72,5 +72,14 @@ describe('api/reviews', () => {
     vi.mocked(apiRequest).mockClear()
     await updateReview('12', { ...input, removePhoto: false })
     expect(sentForm()).not.toHaveProperty('removePhoto')
+  })
+
+  it('RA-10 「フォロー中」のタブだけ tab=following を送る。続きの印も一緒に送る（F-30。#90）', async () => {
+    await fetchTimeline(null, 'all')
+    expect(apiRequest).toHaveBeenLastCalledWith('GET', '/reviews')
+    await fetchTimeline(null, 'following')
+    expect(apiRequest).toHaveBeenLastCalledWith('GET', '/reviews?tab=following')
+    await fetchTimeline('ab+c', 'following')
+    expect(apiRequest).toHaveBeenLastCalledWith('GET', '/reviews?tab=following&cursor=ab%2Bc')
   })
 })

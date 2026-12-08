@@ -49,3 +49,43 @@ export function fetchShelf(username: string, shelf: Shelf, cursor?: string | nul
 export function updateProfile(input: ProfileInput): Promise<Profile> {
   return apiRequest<Profile>('PATCH', '/me/profile', input)
 }
+
+/** フォローした・解除したあとの状態（7章）。フォロワー数はサーバーで数え直したもの */
+export interface FollowState {
+  following: boolean
+  followerCount: number
+}
+
+/** F-64 フォローする。すでにフォローしていても今の状態が返る。自分は 400（SELF_ACTION）、いない人は 404 */
+export function follow(username: string): Promise<FollowState> {
+  return apiRequest<FollowState>('PUT', `${userPath(username)}/follow`)
+}
+
+/** F-65 フォローを解除する。フォローしていなくても今の状態が返る */
+export function unfollow(username: string): Promise<FollowState> {
+  return apiRequest<FollowState>('DELETE', `${userPath(username)}/follow`)
+}
+
+/** S-7 の一覧に出す1人の形（7章「ユーザーの一覧の形」） */
+export interface FollowUser {
+  id: string
+  username: string
+  displayName: string
+  bio: string | null
+  followedByMe: boolean
+  followsMe: boolean
+}
+
+export interface FollowUserPage {
+  items: FollowUser[]
+  nextCursor: string | null
+}
+
+/** S-7 のタブ（following＝その人がフォローしている人、followers＝その人をフォローしている人） */
+export type FollowList = 'following' | 'followers'
+
+/** F-66 フォロー中・フォロワーの一覧。フォローした日時の新しい順に20人 */
+export function fetchFollowList(username: string, kind: FollowList, cursor?: string | null): Promise<FollowUserPage> {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
+  return apiRequest<FollowUserPage>('GET', `${userPath(username)}/${kind}${query}`)
+}
