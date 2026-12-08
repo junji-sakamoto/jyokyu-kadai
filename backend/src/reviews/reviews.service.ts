@@ -2,17 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { AppException } from '../common/errors/app.exception.js';
 import { PhotosService } from '../photos/photos.service.js';
 import type { ReviewInputDto } from './dto/review-input.dto.js';
+import type { TimelineTab } from './dto/list-reviews.query.js';
+import { SHELF_STATUS, type Shelf } from './dto/shelf.query.js';
 import type { ReadingStatus } from './reading-status.js';
-import { decodeCursor, encodeCursor } from './review-cursor.js';
+import { decodeCursor, toPage, type Page } from './review-cursor.js';
 import { ReviewsRepository, type ReviewForViewer, type ReviewWithUser } from './reviews.repository.js';
 
-/** タイムラインに一度に出す数（docs/機能定義書/02_読書レビューとタイムライン.md 4.4） */
+/** タイムラインと本棚に一度に出す数（docs/機能定義書/02_読書レビューとタイムライン.md 4.4、06 4.2） */
 export const PAGE_SIZE = 20;
 
-export interface ReviewPage {
-  items: ReviewForViewer[];
-  nextCursor: string | null;
-}
+export type ReviewPage = Page<ReviewForViewer>;
 
 /**
  * 読書レビュー（docs/機能定義書/02_読書レビューとタイムライン.md 4章）。
@@ -25,14 +24,28 @@ export class ReviewsService {
     private readonly photos: PhotosService,
   ) {}
 
-  /** F-24、F-25 タイムライン「全体」。1件多く読み、続きがあるかを知る。viewerId は見ている人（helpfulByMe のため） */
-  async list(viewerId: bigint, cursorText?: string): Promise<ReviewPage> {
+  /**
+   * F-24、F-25、F-30 タイムライン（「全体」か「フォロー中」）。1件多く読み、続きがあるかを知る。
+   * viewerId は見ている人（helpfulByMe と、「フォロー中」のため）
+   */
+  async list(viewerId: bigint, cursorText?: string, tab: TimelineTab = 'all'): Promise<ReviewPage> {
     const cursor = cursorText === undefined ? null : decodeCursor(cursorText);
-    const rows = await this.reviews.findPage(cursor, PAGE_SIZE + 1, viewerId);
-    const items = rows.slice(0, PAGE_SIZE);
+    const rows = await this.reviews.findPage(cursor, PAGE_SIZE + 1, viewerId, tab);
     // 21件目があるときだけ、20件目を続きの印にする
-    const last = rows.length > PAGE_SIZE ? items.at(-1) : undefined;
-    return { items, nextCursor: last ? encodeCursor(last) : null };
+    return toPage(rows, PAGE_SIZE, (last) => last);
+  }
+
+  /**
+   * F-62 本棚（機能定義書 06 4.2）。userId はその本棚の持ち主。
+   * 続きの印の日時は、読書中なら投稿した日時、読了なら読了した日時（並べる順と同じ）
+   */
+  async shelf(viewerId: bigint, userId: bigint, shelf: Shelf, cursorText?: string): Promise<ReviewPage> {
+    const cursor = cursorText === undefined ? null : decodeCursor(cursorText);
+    const status = SHELF_STATUS[shelf];
+    const rows = await this.reviews.findShelfPage(userId, status, cursor, PAGE_SIZE + 1, viewerId);
+    // 読了のレビューには、いつも読了の日時がある（CHECK 制約。データ設計 2.3）。?? は型のためだけの備え
+    const dateOf = (review: ReviewForViewer) => (status === 'FINISHED' ? (review.finishedAt ?? review.createdAt) : review.createdAt);
+    return toPage(rows, PAGE_SIZE, (last) => ({ createdAt: dateOf(last), id: last.id }));
   }
 
   /** F-26 レビューの詳細 */

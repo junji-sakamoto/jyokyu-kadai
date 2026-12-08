@@ -1,5 +1,5 @@
 /**
- * ReviewsService の単体テスト（docs/テスト設計/02_サービス.md RS-01〜28）。
+ * ReviewsService の単体テスト（docs/テスト設計/02_サービス.md RS-01〜32）。
  * リポジトリと写真の処理（PhotosService）をまね（vi.fn()）にして、分かれ道をすべて通す。
  */
 import { AppException } from '../common/errors/app.exception.js';
@@ -56,6 +56,7 @@ async function codeOf(promise: Promise<unknown>) {
 describe('ReviewsService', () => {
   let repo: {
     findPage: ReturnType<typeof vi.fn>;
+    findShelfPage: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
     findForViewer: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
@@ -72,6 +73,7 @@ describe('ReviewsService', () => {
     vi.setSystemTime(NOW);
     repo = {
       findPage: vi.fn(),
+      findShelfPage: vi.fn().mockResolvedValue([]),
       findById: vi.fn(),
       findForViewer: vi.fn(),
       create: vi.fn().mockResolvedValue(review()),
@@ -92,7 +94,7 @@ describe('ReviewsService', () => {
     it('RS-01 初めは続きの印なしで、1件多く（21件）頼む', async () => {
       repo.findPage.mockResolvedValue([]);
       await service.list(VIEWER);
-      expect(repo.findPage).toHaveBeenCalledWith(null, PAGE_SIZE + 1, VIEWER);
+      expect(repo.findPage).toHaveBeenCalledWith(null, PAGE_SIZE + 1, VIEWER, 'all');
     });
 
     it('RS-02 21件返ってきたら20件だけを出し、20件目の日時と ID を続きの印にする', async () => {
@@ -115,7 +117,7 @@ describe('ReviewsService', () => {
       repo.findPage.mockResolvedValue([]);
       const cursor = { createdAt: new Date('2026-12-02T00:00:00.123Z'), id: 55n };
       await service.list(VIEWER, encodeCursor(cursor));
-      expect(repo.findPage).toHaveBeenCalledWith(cursor, PAGE_SIZE + 1, VIEWER);
+      expect(repo.findPage).toHaveBeenCalledWith(cursor, PAGE_SIZE + 1, VIEWER, 'all');
     });
 
     it.each([
@@ -128,6 +130,48 @@ describe('ReviewsService', () => {
     ])('RS-05 読めない続きの印（%s）は BAD_REQUEST', async (_label, text) => {
       expect(await codeOf(service.list(VIEWER, text))).toBe('BAD_REQUEST');
       expect(repo.findPage).not.toHaveBeenCalled();
+    });
+
+    it('RS-29 「フォロー中」のタブを、そのままリポジトリに渡す（#86）', async () => {
+      repo.findPage.mockResolvedValue([]);
+      await service.list(VIEWER, undefined, 'following');
+      expect(repo.findPage).toHaveBeenCalledWith(null, PAGE_SIZE + 1, VIEWER, 'following');
+    });
+  });
+
+  describe('本棚（#86）', () => {
+    const OWNER = 1n;
+
+    it('RS-30 タブのステータスで、持ち主のレビューを1件多く（21件）頼む。続きの印も読んで渡す', async () => {
+      await service.shelf(VIEWER, OWNER, 'reading');
+      expect(repo.findShelfPage).toHaveBeenCalledWith(OWNER, 'READING', null, PAGE_SIZE + 1, VIEWER);
+      const cursor = { createdAt: new Date('2026-12-02T00:00:00.123Z'), id: 55n };
+      await service.shelf(VIEWER, OWNER, 'finished', encodeCursor(cursor));
+      expect(repo.findShelfPage).toHaveBeenLastCalledWith(OWNER, 'FINISHED', cursor, PAGE_SIZE + 1, VIEWER);
+    });
+
+    it('RS-31 続きの印の日時は、読書中なら投稿した日時、読了なら読了した日時', async () => {
+      const rows = Array.from({ length: 21 }, (_, i) =>
+        review({ id: BigInt(100 - i), status: 'FINISHED', finishedAt: new Date(Date.UTC(2026, 11, 3, 0, 0, 0, 999 - i)) }),
+      );
+      repo.findShelfPage.mockResolvedValue(rows);
+      const finished = await service.shelf(VIEWER, OWNER, 'finished');
+      expect(finished.items).toHaveLength(20);
+      expect(decodeCursor(finished.nextCursor ?? '')).toEqual({ createdAt: rows[19]?.finishedAt, id: 81n });
+      repo.findShelfPage.mockResolvedValue(rows.map((row) => ({ ...row, status: 'READING', finishedAt: null })));
+      const reading = await service.shelf(VIEWER, OWNER, 'reading');
+      expect(decodeCursor(reading.nextCursor ?? '')).toEqual({ createdAt: rows[19]?.createdAt, id: 81n });
+      // 読了なのに読了の日時がない行（CHECK 制約で起きないが、型の備え）は、投稿した日時を使う
+      repo.findShelfPage.mockResolvedValue(rows.map((row) => ({ ...row, finishedAt: null })));
+      const fallback = await service.shelf(VIEWER, OWNER, 'finished');
+      expect(decodeCursor(fallback.nextCursor ?? '')).toEqual({ createdAt: rows[19]?.createdAt, id: 81n });
+    });
+
+    it('RS-32 20件以下なら続きの印は null。読めない続きの印は BAD_REQUEST で、データベースを読まない', async () => {
+      expect(await service.shelf(VIEWER, OWNER, 'finished')).toEqual({ items: [], nextCursor: null });
+      repo.findShelfPage.mockClear();
+      expect(await codeOf(service.shelf(VIEWER, OWNER, 'reading', '!!!'))).toBe('BAD_REQUEST');
+      expect(repo.findShelfPage).not.toHaveBeenCalled();
     });
   });
 

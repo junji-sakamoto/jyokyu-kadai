@@ -18,12 +18,11 @@ import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { parseId } from '../common/validation/parse-id.js';
 import type { User } from '../generated/prisma/client.js';
-import { PhotosService } from '../photos/photos.service.js';
 import { ChangeStatusDto } from './dto/change-status.dto.js';
 import { ListReviewsQuery } from './dto/list-reviews.query.js';
 import { ReviewInputDto } from './dto/review-input.dto.js';
-import { toReviewResponse, type ReviewPageResponse, type ReviewResponse } from './review.response.js';
-import type { ReviewForViewer, ReviewWithUser } from './reviews.repository.js';
+import { ReviewPresenter } from './review-presenter.js';
+import type { ReviewPageResponse, ReviewResponse } from './review.response.js';
 import { ReviewsService } from './reviews.service.js';
 
 /** 写真の大きさの上限（5MB。docs/機能定義書/05_写真.md 4.1） */
@@ -44,14 +43,13 @@ const PhotoInterceptor = FileInterceptor('photo', { limits: { fileSize: MAX_PHOT
 export class ReviewsController {
   constructor(
     private readonly reviews: ReviewsService,
-    private readonly photos: PhotosService,
+    private readonly presenter: ReviewPresenter,
   ) {}
 
-  /** F-24、F-25 タイムライン（200） */
+  /** F-24、F-25、F-30 タイムライン（200） */
   @Get()
   async list(@CurrentUser() user: User, @Query() query: ListReviewsQuery): Promise<ReviewPageResponse> {
-    const page = await this.reviews.list(user.id, query.cursor);
-    return { items: await Promise.all(page.items.map((review) => this.present(review))), nextCursor: page.nextCursor };
+    return this.presenter.presentPage(await this.reviews.list(user.id, query.cursor, query.tab));
   }
 
   /** F-21 投稿（201） */
@@ -63,13 +61,13 @@ export class ReviewsController {
     @Body() dto: ReviewInputDto,
     @UploadedFile() photo?: Express.Multer.File,
   ): Promise<ReviewResponse> {
-    return this.present(await this.reviews.create(user.id, dto, photo?.buffer));
+    return this.presenter.present(await this.reviews.create(user.id, dto, photo?.buffer));
   }
 
   /** F-26 詳細（200） */
   @Get(':id')
   async get(@CurrentUser() user: User, @Param('id') id: string): Promise<ReviewResponse> {
-    return this.present(await this.reviews.get(user.id, parseId(id)));
+    return this.presenter.present(await this.reviews.get(user.id, parseId(id)));
   }
 
   /** F-27 修正（200）。変えない項目も含めて、すべて送る */
@@ -82,13 +80,13 @@ export class ReviewsController {
     @Body() dto: ReviewInputDto,
     @UploadedFile() photo?: Express.Multer.File,
   ): Promise<ReviewResponse> {
-    return this.present(await this.reviews.update(user.id, parseId(id), dto, photo?.buffer));
+    return this.presenter.present(await this.reviews.update(user.id, parseId(id), dto, photo?.buffer));
   }
 
   /** F-28 ステータスの変更（200） */
   @Patch(':id/status')
   async changeStatus(@CurrentUser() user: User, @Param('id') id: string, @Body() dto: ChangeStatusDto): Promise<ReviewResponse> {
-    return this.present(await this.reviews.changeStatus(user.id, parseId(id), dto.status));
+    return this.presenter.present(await this.reviews.changeStatus(user.id, parseId(id), dto.status));
   }
 
   /** F-29 削除（204） */
@@ -96,10 +94,5 @@ export class ReviewsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async delete(@CurrentUser() user: User, @Param('id') id: string): Promise<void> {
     await this.reviews.delete(user.id, parseId(id));
-  }
-
-  /** 画面に返す形にする。写真があれば、期限付きの URL を付ける */
-  private async present(review: ReviewWithUser | ReviewForViewer): Promise<ReviewResponse> {
-    return toReviewResponse(review, await this.photos.urlFor(review.imageKey));
   }
 }

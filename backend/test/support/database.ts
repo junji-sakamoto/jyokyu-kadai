@@ -2,7 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 
 /** テストで空にする表（子の表から順に。表の名前は決まったものだけを使う） */
-const TABLES = ['helpfuls', 'replies', 'reviews', 'refresh_tokens', 'users'] as const;
+const TABLES = ['follows', 'helpfuls', 'replies', 'reviews', 'refresh_tokens', 'users'] as const;
 
 /**
  * リポジトリのテスト用に、使い捨ての MySQL（global-setup.ts）につなぐ PrismaService を作る。

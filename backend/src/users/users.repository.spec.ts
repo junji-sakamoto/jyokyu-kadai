@@ -1,5 +1,5 @@
 /**
- * UsersRepository のテスト（docs/テスト設計/01_リポジトリ.md UR-01〜07）。
+ * UsersRepository のテスト（docs/テスト設計/01_リポジトリ.md UR-01〜08）。
  * 使い捨ての MySQL（Testcontainers）に実際に読み書きする。npm run test:e2e で流れる。
  */
 import { duplicatedFields, isUniqueViolation } from '../common/errors/prisma-errors.js';
@@ -79,5 +79,15 @@ describe('UsersRepository', () => {
       { name: 'refresh_tokens', collation: 'utf8mb4_0900_ai_ci' },
       { name: 'users', collation: 'utf8mb4_0900_ai_ci' },
     ]);
+  });
+
+  it('UR-08 プロフィールを変えると、表示名と自己紹介が変わり、updated_at が新しくなる（#86）', async () => {
+    const created = await repo.create(input());
+    // 日時はミリ秒まで残るので、少し待ってから変えると、updated_at が大きくなる
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const updated = await repo.updateProfile(created.id, { displayName: '山田太郎', bio: '1行目\n2行目 📚' });
+    expect([updated.displayName, updated.bio]).toEqual(['山田太郎', '1行目\n2行目 📚']);
+    expect(updated.updatedAt.getTime()).toBeGreaterThan(created.updatedAt.getTime());
+    expect((await repo.updateProfile(created.id, { displayName: '山田', bio: null })).bio).toBeNull();
   });
 });

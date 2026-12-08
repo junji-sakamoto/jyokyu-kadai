@@ -1,6 +1,10 @@
 import { AppException } from '../common/errors/app.exception.js';
 
-/** タイムラインの続きの印の中身：最後に出したレビューの投稿日時と ID（docs/データ設計.md 4.1） */
+/**
+ * タイムラインの続きの印の中身：最後に出したレビューの投稿日時と ID（docs/データ設計.md 4.1）。
+ * 「日時と ID の組」で並べるほかの一覧にも、同じ形を使う：返信、本棚の読了のタブ（createdAt に読了の日時を入れる）、
+ * フォロー中・フォロワーの一覧（createdAt にフォローした日時、id に相手のユーザーの ID を入れる。機能定義書 06 4.2、4.5）
+ */
 export interface ReviewCursor {
   createdAt: Date;
   id: bigint;
@@ -30,4 +34,20 @@ export function decodeCursor(text: string): ReviewCursor {
     // JSON として読めないときは、下で 400 にする
   }
   throw new AppException('BAD_REQUEST', { cursor: ['続きの印が読めません'] });
+}
+
+/** 続きの印で読む一覧の1回分。続きがなければ nextCursor は null */
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+/**
+ * 1件多く（size + 1 件）読んだ行を、size 件と続きの印にする。
+ * size + 1 件目があるときだけ、size 件目を続きの印にする（なければ null）
+ */
+export function toPage<T>(rows: T[], size: number, cursorOf: (last: T) => ReviewCursor): Page<T> {
+  const items = rows.slice(0, size);
+  const last = rows.length > size ? items.at(-1) : undefined;
+  return { items, nextCursor: last === undefined ? null : encodeCursor(cursorOf(last)) };
 }

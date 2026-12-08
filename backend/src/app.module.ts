@@ -2,9 +2,11 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module.js';
 import { CommonModule } from './common/common.module.js';
+import { FollowsModule } from './follows/follows.module.js';
 import { HealthModule } from './health/health.module.js';
 import { HelpfulsModule } from './helpfuls/helpfuls.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ProfilesModule } from './profiles/profiles.module.js';
 import { RepliesModule } from './replies/replies.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 
@@ -21,6 +23,8 @@ import { ReviewsModule } from './reviews/reviews.module.js';
     ReviewsModule,
     HelpfulsModule,
     RepliesModule,
+    FollowsModule,
+    ProfilesModule,
   ],
 })
 export class AppModule {}
