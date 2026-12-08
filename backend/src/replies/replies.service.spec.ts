@@ -3,7 +3,7 @@
  * リポジトリをまね（vi.fn()）にして、分かれ道をすべて通す。
  */
 import { AppException } from '../common/errors/app.exception.js';
-import { decodeCursor, encodeCursor } from '../reviews/review-cursor.js';
+import { decodeCursor, encodeCursor } from '../common/pagination/keyset-cursor.js';
 import type { ReviewsRepository } from '../reviews/reviews.repository.js';
 import type { RepliesRepository, ReplyWithUser } from './replies.repository.js';
 import { RepliesService, REPLY_PAGE_SIZE } from './replies.service.js';

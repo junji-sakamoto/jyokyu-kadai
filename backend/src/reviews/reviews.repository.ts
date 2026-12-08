@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { TimelineTab } from './dto/list-reviews.query.js';
 import type { ReadingStatus } from './reading-status.js';
-import type { ReviewCursor } from './review-cursor.js';
+import type { KeysetCursor } from '../common/pagination/keyset-cursor.js';
 
 /** レビューと一緒に読む、書いた人の項目（画面に返す分だけ） */
 const WITH_USER = { user: { select: { id: true, username: true, displayName: true } } } as const;
@@ -24,7 +24,7 @@ const forViewer = (viewerId: bigint) => ({ ...WITH_USER, helpfuls: { where: { us
  * キーセット方式の条件（データ設計 4.1）：続きの印の1件より古いもの。
  * column < ? OR (column = ? AND id < ?)。行の値の組で比べる書き方は、索引を使えないことがあるので分けて書く
  */
-function olderThan(column: 'createdAt' | 'finishedAt', cursor: ReviewCursor): Prisma.ReviewWhereInput {
+function olderThan(column: 'createdAt' | 'finishedAt', cursor: KeysetCursor): Prisma.ReviewWhereInput {
   return { OR: [{ [column]: { lt: cursor.createdAt } }, { [column]: cursor.createdAt, id: { lt: cursor.id } }] };
 }
 
@@ -57,7 +57,7 @@ export class ReviewsRepository {
    * 続きの印があれば、その1件より古いもの：created_at < ? OR (created_at = ? AND id < ?)。
    * following なら、見ている人と、その人がフォローしている人のレビューだけ（user_id IN (…)。機能定義書 02 4.3、#86）
    */
-  async findPage(cursor: ReviewCursor | null, limit: number, viewerId: bigint, tab: TimelineTab = 'all'): Promise<ReviewForViewer[]> {
+  async findPage(cursor: KeysetCursor | null, limit: number, viewerId: bigint, tab: TimelineTab = 'all'): Promise<ReviewForViewer[]> {
     const authors = tab === 'following' ? { userId: { in: [viewerId, ...(await this.followeeIdsOf(viewerId))] } } : {};
     const rows = await this.prisma.review.findMany({
       where: { ...authors, ...(cursor ? olderThan('createdAt', cursor) : {}) },
@@ -76,7 +76,7 @@ export class ReviewsRepository {
   async findShelfPage(
     userId: bigint,
     status: ReadingStatus,
-    cursor: ReviewCursor | null,
+    cursor: KeysetCursor | null,
     limit: number,
     viewerId: bigint,
   ): Promise<ReviewForViewer[]> {

@@ -66,7 +66,7 @@ async function stopFollowing(before: FollowState): Promise<void> {
   <button
     type="button"
     class="button button-small"
-    :class="following ? 'following' : 'button-primary'"
+    :class="{ 'button-primary': !following }"
     :aria-disabled="sending"
     @click="toggle"
   >

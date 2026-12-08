@@ -1,11 +1,11 @@
 /**
- * ReviewsService の単体テスト（docs/テスト設計/02_サービス.md RS-01〜32）。
+ * ReviewsService の単体テスト（docs/テスト設計/02_サービス.md RS-01〜33）。
  * リポジトリと写真の処理（PhotosService）をまね（vi.fn()）にして、分かれ道をすべて通す。
  */
 import { AppException } from '../common/errors/app.exception.js';
 import type { PhotosService } from '../photos/photos.service.js';
 import type { ReviewInputDto } from './dto/review-input.dto.js';
-import { decodeCursor, encodeCursor } from './review-cursor.js';
+import { decodeCursor, encodeCursor } from '../common/pagination/keyset-cursor.js';
 import type { ReviewsRepository, ReviewWithUser } from './reviews.repository.js';
 import { finishedAtFor, PAGE_SIZE, ReviewsService } from './reviews.service.js';
 
@@ -57,6 +57,7 @@ describe('ReviewsService', () => {
   let repo: {
     findPage: ReturnType<typeof vi.fn>;
     findShelfPage: ReturnType<typeof vi.fn>;
+    countShelves: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
     findForViewer: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
@@ -74,6 +75,7 @@ describe('ReviewsService', () => {
     repo = {
       findPage: vi.fn(),
       findShelfPage: vi.fn().mockResolvedValue([]),
+      countShelves: vi.fn().mockResolvedValue({ readingCount: 2, finishedCount: 5 }),
       findById: vi.fn(),
       findForViewer: vi.fn(),
       create: vi.fn().mockResolvedValue(review()),
@@ -172,6 +174,11 @@ describe('ReviewsService', () => {
       repo.findShelfPage.mockClear();
       expect(await codeOf(service.shelf(VIEWER, OWNER, 'reading', '!!!'))).toBe('BAD_REQUEST');
       expect(repo.findShelfPage).not.toHaveBeenCalled();
+    });
+
+    it('RS-33 本棚の件数は、持ち主の ID でリポジトリに数えさせ、そのまま返す', async () => {
+      expect(await service.countShelves(OWNER)).toEqual({ readingCount: 2, finishedCount: 5 });
+      expect(repo.countShelves).toHaveBeenCalledWith(OWNER);
     });
   });
 

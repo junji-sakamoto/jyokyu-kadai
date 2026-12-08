@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AppException } from '../common/errors/app.exception.js';
-import { decodeCursor, encodeCursor } from '../reviews/review-cursor.js';
+import { decodeCursor, encodeCursor } from '../common/pagination/keyset-cursor.js';
 import { ReviewsRepository } from '../reviews/reviews.repository.js';
 import { RepliesRepository, type CreatedReply, type ReplyWithUser } from './replies.repository.js';
 

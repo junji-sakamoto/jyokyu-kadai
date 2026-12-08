@@ -166,24 +166,24 @@ describe('FollowListView（S-7）', () => {
     expect(screen.queryByText(/これ以上/)).not.toBeInTheDocument()
   })
 
-  it('FL-04 いないユーザーは「このユーザーは見つかりません」。ほかの誤りは「読み込めませんでした」と「再読み込み」', async () => {
+  it('FL-04 いないユーザーは「このユーザーは見つかりません」。ほかの誤りは「読み込めませんでした」と「再読み込み」。どちらも一覧は読みに行かない', async () => {
     vi.mocked(usersApi.fetchProfile)
       .mockRejectedValueOnce(new ApiError({ status: 404, code: 'NOT_FOUND', detail: '見つかりません' }))
       .mockRejectedValueOnce(networkError())
       .mockResolvedValueOnce(profile)
-    vi.mocked(usersApi.fetchFollowList)
-      .mockRejectedValueOnce(new ApiError({ status: 404, code: 'NOT_FOUND', detail: '見つかりません' }))
-      .mockRejectedValueOnce(networkError())
-      .mockResolvedValueOnce(page([person(3)]))
+    vi.mocked(usersApi.fetchFollowList).mockResolvedValue(page([person(3)]))
     await setup('/users/nobody/following')
     expect(await screen.findByText('このユーザーは見つかりません')).toBeInTheDocument()
+    expect(usersApi.fetchFollowList).not.toHaveBeenCalled()
     document.body.innerHTML = ''
 
     const { user } = await setup()
     expect(await screen.findByText('読み込めませんでした')).toBeInTheDocument()
+    expect(usersApi.fetchFollowList).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: '再読み込み' }))
     await waitFor(() => expect(rows()).toHaveLength(1))
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('鈴木花子さん')
+    expect(usersApi.fetchFollowList).toHaveBeenCalledTimes(1)
   })
 
   it('FL-05 一覧のフォローボタンを押すと、その人の行だけ「フォロー中」になる', async () => {

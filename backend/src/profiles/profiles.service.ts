@@ -3,7 +3,6 @@ import { AppException } from '../common/errors/app.exception.js';
 import { FollowsRepository } from '../follows/follows.repository.js';
 import type { User } from '../generated/prisma/client.js';
 import type { Shelf } from '../reviews/dto/shelf.query.js';
-import { ReviewsRepository } from '../reviews/reviews.repository.js';
 import { ReviewsService, type ReviewPage } from '../reviews/reviews.service.js';
 import { UsersRepository } from '../users/users.repository.js';
 import type { UpdateProfileDto } from './dto/update-profile.dto.js';
@@ -21,7 +20,6 @@ export class ProfilesService {
   constructor(
     private readonly users: UsersRepository,
     private readonly follows: FollowsRepository,
-    private readonly reviewsRepository: ReviewsRepository,
     private readonly reviews: ReviewsService,
   ) {}
 
@@ -54,7 +52,7 @@ export class ProfilesService {
   private async profileOf(viewerId: bigint, user: User): Promise<Profile> {
     const [counts, shelves, relations] = await Promise.all([
       this.follows.countsOf(user.id),
-      this.reviewsRepository.countShelves(user.id),
+      this.reviews.countShelves(user.id),
       this.follows.relationsOf(viewerId, user.id === viewerId ? [] : [user.id]),
     ]);
     return {

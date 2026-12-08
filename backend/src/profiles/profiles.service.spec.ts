@@ -5,7 +5,6 @@
 import { AppException } from '../common/errors/app.exception.js';
 import type { FollowsRepository } from '../follows/follows.repository.js';
 import type { User } from '../generated/prisma/client.js';
-import type { ReviewsRepository } from '../reviews/reviews.repository.js';
 import type { ReviewsService } from '../reviews/reviews.service.js';
 import type { UsersRepository } from '../users/users.repository.js';
 import { ProfilesService } from './profiles.service.js';
@@ -33,8 +32,7 @@ async function codeOf(promise: Promise<unknown>) {
 describe('ProfilesService', () => {
   let users: { findByUsername: ReturnType<typeof vi.fn>; updateProfile: ReturnType<typeof vi.fn> };
   let follows: { countsOf: ReturnType<typeof vi.fn>; relationsOf: ReturnType<typeof vi.fn> };
-  let reviewsRepository: { countShelves: ReturnType<typeof vi.fn> };
-  let reviews: { shelf: ReturnType<typeof vi.fn> };
+  let reviews: { shelf: ReturnType<typeof vi.fn>; countShelves: ReturnType<typeof vi.fn> };
   let service: ProfilesService;
 
   beforeEach(() => {
@@ -43,12 +41,13 @@ describe('ProfilesService', () => {
       countsOf: vi.fn().mockResolvedValue({ followingCount: 2, followerCount: 3 }),
       relationsOf: vi.fn().mockResolvedValue({ followedByMe: new Set([2n]), followsMe: new Set([2n]) }),
     };
-    reviewsRepository = { countShelves: vi.fn().mockResolvedValue({ readingCount: 4, finishedCount: 12 }) };
-    reviews = { shelf: vi.fn().mockResolvedValue({ items: [], nextCursor: null }) };
+    reviews = {
+      shelf: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+      countShelves: vi.fn().mockResolvedValue({ readingCount: 4, finishedCount: 12 }),
+    };
     service = new ProfilesService(
       users as unknown as UsersRepository,
       follows as unknown as FollowsRepository,
-      reviewsRepository as unknown as ReviewsRepository,
       reviews as unknown as ReviewsService,
     );
   });
