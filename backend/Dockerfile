@@ -44,7 +44,10 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0
 
 # AWS の RDS の CA の証明書（すべてのリージョンの分）。タスク定義で DB_SSL_CA にこの道を渡すと、TLS でつなぐ
-# （src/prisma/connection-options.ts、prisma7.config.ts）
+# （src/prisma/connection-options.ts、prisma7.config.ts）。
+# ADD の --chmod は、ADD が作る置き場（/app/certs）にも同じ権限を付け、node の利用者が中を読めなくなる（#102）。
+# 置き場は先に作り、誰でも中を読めるようにしておく
+RUN mkdir -m 755 /app/certs
 ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
 
 COPY --from=build /app/node_modules ./node_modules
