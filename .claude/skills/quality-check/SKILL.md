@@ -136,10 +136,12 @@ npm run test:e2e   # 窓口のテスト（Supertest。MySQL につなぐ）
 | `docs/非機能要件.md` | 設定ファイル、`backend/src/main.ts`、`infra/*.tf` | 性能と N+1（2章）、データの保全（3章）、ログ（4章）、アクセシビリティ（5章）、セキュリティ（6章）、コードの分け方（7章） |
 | `docs/受け入れ条件.md` | 画面とサーバー全体、E2E のテスト | その段階の条件を、手で（または E2E で）確かめられるか |
 | `docs/テスト設計/*.md` | `backend/src/**/*.spec.ts`、`backend/test/`、`frontend/src/**/__tests__/`、`frontend/e2e/` | テストの層と道具（00 の 1章）、観点表の No とテストの対応、分岐網羅の目標（00 の 3章） |
+| `docs/インフラ構成.md` | `infra/*.tf`、`infra/functions/`、`backend/Dockerfile` | 部品と設定の表（RDS のバージョン、タスクの CPU・メモリ、環境変数）、誰が何につながれるか、費用の見込み |
+| `docs/運用ガイド.md` | `scripts/infra/`、`.github/workflows/deploy.yml`、`infra/terraform.tfvars.example` | 作り方・デプロイ・ログの見方・片付け方の手順が、今のコマンドと変数の名前で動くか |
 | `README.md`、`backend/README.md`、`frontend/README.md` | 全体 | 起動のしかた、コマンド、フォルダの構成 |
 | `CLAUDE.md`、このスキル、`start-servers` | 全体 | 番地、コマンドの名前 |
 
-テスト設計の観点表、インフラ構成、運用の文書は、これから足す。足したら、この表にも足す。
+新しい設計の文書を足したら、この表にも足す。
 
 - ずれを見つけたら、**実装を正として文書を直すか、文書を正として実装を直すか**を、ユーザーに確かめる。
 - まだ作っていない機能（開発の段階が先のもの。`docs/要件定義書.md` 1.5）は、ずれではなく「未実装」として分けて報告する。
@@ -194,7 +196,7 @@ Get-ChildItem scripts -Recurse -Filter *.sh | ForEach-Object { & $bash -n $_.Ful
 | パスワード | `password = "..."` を書く。Terraform の state にパスワードが残る | RDS に作らせて Secrets Manager に置く（`manage_master_user_password = true`） |
 | 外からの入り口 | ALB をインターネット向けにする。ALB やタスクのセキュリティグループに `0.0.0.0/0` を入れる | 入口は CloudFront だけ。ALB は内側（internal）で、CloudFront の出どころの番地の一覧（prefix list）からだけ。タスクの 3000 番は ALB のセキュリティグループからだけ。RDS の 3306 番はタスクのセキュリティグループからだけ |
 | HTTPS | CloudFront で HTTP のまま画面を返す | `viewer_protocol_policy = "redirect-to-https"` |
-| データベースへの入り口 | `publicly_accessible = true`。パブリックサブネットに置く。暗号化しない接続 | `publicly_accessible = false`。プライベートサブネット。TLS でつなぐ（`PrismaService` の `allowPublicKeyRetrieval` を見直す） |
+| データベースへの入り口 | `publicly_accessible = true`。パブリックサブネットに置く。暗号化しない接続 | `publicly_accessible = false`。プライベートサブネット。TLS でつなぐ（タスク定義の `DB_SSL_CA` と、パラメーターグループの `require_secure_transport = 1`。#98・#100） |
 | S3 の公開 | バケットのパブリックアクセスのブロックを外す。S3 のウェブサイトの機能を使う | すべてブロックする。画面は OAC で CloudFront からだけ、写真は署名付き URL で出す |
 | 暗号化 | RDS、S3 が暗号化されていない | `storage_encrypted = true`、S3 のサーバー側の暗号化 |
 | 権限 | タスクのロールやデプロイのロールに `*` を付ける | タスクロールは写真のバケットだけ。実行ロールはイメージ・ログ・秘密だけ。GitHub のデプロイ用ロールは要るものだけ |
