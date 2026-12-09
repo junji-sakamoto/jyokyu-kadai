@@ -3,11 +3,13 @@ import { nextTick, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ApiError } from '@/api/client'
 import { deleteReply, fetchReplies, type Reply } from '@/api/replies'
+import HoverHint from '@/components/HoverHint.vue'
 import { useLoadMore } from '@/composables/useLoadMore'
 import { useAuthStore } from '@/stores/auth'
 import { useConfirmStore } from '@/stores/confirm'
 import { useToastStore } from '@/stores/toast'
 import { formatDateTime, formatRelative } from '@/utils/datetime'
+import { profileHint } from '@/utils/hints'
 
 /**
  * 返信の一覧（S-4。docs/画面設計.md 8章、docs/機能定義書/04_返信.md 4.2・4.3。#65）。
@@ -142,10 +144,20 @@ async function remove(reply: Reply): Promise<void> {
       <article v-for="reply in replies" :key="reply.id" class="reply" tabindex="-1">
         <div class="reply-head">
           <!-- 押すと、返信した人の S-5 を開く（F-67。#88） -->
-          <RouterLink :to="{ name: 'profile', params: { username: reply.user.username } }" class="user-name">
-            <span class="display-name">{{ reply.user.displayName }}</span>
-            <span class="handle">@{{ reply.user.username }}</span>
-          </RouterLink>
+          <HoverHint
+            v-slot="{ describedby }"
+            placement="above"
+            :text="profileHint(reply.user.displayName, auth.user?.id === reply.user.id)"
+          >
+            <RouterLink
+              :to="{ name: 'profile', params: { username: reply.user.username } }"
+              class="user-name"
+              :aria-describedby="describedby"
+            >
+              <span class="display-name">{{ reply.user.displayName }}</span>
+              <span class="handle">@{{ reply.user.username }}</span>
+            </RouterLink>
+          </HoverHint>
           <span aria-hidden="true">・</span>
           <time :datetime="reply.createdAt" :title="formatDateTime(reply.createdAt)">{{
             formatRelative(reply.createdAt)

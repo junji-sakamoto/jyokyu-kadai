@@ -229,4 +229,16 @@ describe('ReplyList', () => {
     expect(within(item('返信1')).getByRole('link', { name: /^佐藤\s*@sato$/ })).toHaveAttribute('href', '/users/sato')
   })
 
+  it('RL-10 表示名のリンクには吹き出しを付ける。自分の返信なら「自分のページ」（#122）', async () => {
+    vi.mocked(repliesApi.fetchReplies).mockResolvedValue(page([reply(1, OTHER), reply(2)]))
+    setup()
+    await waitFor(() => expect(bodies()).toEqual(['返信1', '返信2']))
+    expect(within(item('返信1')).getByRole('link', { name: /^佐藤\s*@sato$/ })).toHaveAccessibleDescription(
+      '佐藤さんのページを開きます（フォローはここから）',
+    )
+    expect(within(item('返信2')).getByRole('link', { name: /^山田\s*@yamada$/ })).toHaveAccessibleDescription(
+      '自分のページを開きます',
+    )
+  })
+
 })

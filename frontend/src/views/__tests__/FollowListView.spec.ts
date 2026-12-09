@@ -131,6 +131,17 @@ describe('FollowListView（S-7）', () => {
     expect(within(row('山田')).queryByRole('button')).not.toBeInTheDocument()
   })
 
+  it('FL-06 見出しと一覧の表示名のリンクには吹き出しを付ける。自分なら「自分のページ」（#122）', async () => {
+    vi.mocked(usersApi.fetchProfile).mockResolvedValue(profile)
+    vi.mocked(usersApi.fetchFollowList).mockResolvedValue(page([person(3), person(1, { username: 'yamada', displayName: '山田' })]))
+    await setup()
+    const heading = await screen.findByRole('heading', { level: 1 })
+    expect(within(heading).getByRole('link')).toHaveAccessibleDescription('鈴木花子さんのページを開きます（フォローはここから）')
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    expect(within(row('読者3')).getByRole('link')).toHaveAccessibleDescription('読者3さんのページを開きます（フォローはここから）')
+    expect(within(row('山田')).getByRole('link')).toHaveAccessibleDescription('自分のページを開きます')
+  })
+
   it('FL-02 開いたほうのタブに印（aria-current）。タブを押すと、そのタブで読み直す。空なら案内', async () => {
     vi.mocked(usersApi.fetchProfile).mockResolvedValue(profile)
     vi.mocked(usersApi.fetchFollowList).mockResolvedValue(page([]))

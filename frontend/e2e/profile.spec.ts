@@ -321,4 +321,52 @@ test.describe('段階5 プロフィール、本棚、フォロー', () => {
     expect((await scan()).violations).toEqual([])
     await b.context.close()
   })
+
+  test('E5-14 表示名と書籍名にマウスを重ねる・キーボードで選ぶと、すぐ吹き出しが出て、Esc で消える。375px でもはみ出さず、アクセシビリティの問題がない（#122）', async ({ page, browser }) => {
+    const a = await start(page, 'pa')
+    const title = `${a.username} 吹き出しの本`
+    await postReview(page, { bookTitle: title, body: '感想' })
+    const b = await another(browser, 'pb')
+    await b.page.reload()
+    const item = reviewItem(b.page, title)
+    const nameLink = item.getByRole('link', { name: new RegExp(`@${a.username}$`) })
+    const titleLink = item.getByRole('link', { name: `『${title}』` })
+    const nameHint = item.getByRole('tooltip').filter({ hasText: 'フォローはここから' })
+    const titleHint = item.getByRole('tooltip').filter({ hasText: '返信はここから' })
+    await expect(nameHint).toBeHidden()
+
+    // マウスを重ねるとすぐ出る。吹き出しの上へ動かしても消えない。Esc で消え、離して重ね直すとまた出る
+    await nameLink.hover()
+    await expect(nameHint).toBeVisible()
+    await expect(nameHint).toHaveText(`${a.username}さんのページを開きます（フォローはここから）`)
+    await nameHint.hover()
+    await expect(nameHint).toBeVisible()
+    expect((await axe(b.page).analyze()).violations).toEqual([])
+    await b.page.keyboard.press('Escape')
+    await expect(nameHint).toBeHidden()
+    await b.page.mouse.move(0, 0)
+    await nameLink.hover()
+    await expect(nameHint).toBeVisible()
+    await b.page.mouse.move(0, 0)
+    await expect(nameHint).toBeHidden()
+
+    // キーボードで選んでも出る。Esc で消える。WebKit は Tab でリンクへ移らない（Safari の初めの設定）ので、
+    // キーを押してキーボードで操作している扱いにしてから、リンクを選ぶ
+    await b.page.keyboard.press('Shift')
+    await titleLink.focus()
+    await expect(titleLink).toBeFocused()
+    await expect(titleHint).toBeVisible()
+    await b.page.keyboard.press('Escape')
+    await expect(titleHint).toBeHidden()
+    await titleLink.blur()
+
+    // 横375px でも、吹き出しが画面からはみ出さない
+    await b.page.setViewportSize({ width: 375, height: 800 })
+    await titleLink.hover()
+    await expect(titleHint).toBeVisible()
+    const box = await titleHint.boundingBox()
+    expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true)
+    expect(await b.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await b.context.close()
+  })
 })
