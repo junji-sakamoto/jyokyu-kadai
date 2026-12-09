@@ -28,7 +28,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "demo:seed": "node scripts/demo-seed.mjs"
+    "demo:seed": "node scripts/demo-seed.mjs",
+    "demo:seed:many": "node scripts/demo-seed.mjs --many"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",
