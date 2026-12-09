@@ -18,7 +18,11 @@ function databaseUrl(): string {
   }
   const host = process.env.DB_HOST ?? '127.0.0.1';
   const port = process.env.DB_PORT ?? '3306';
-  return `mysql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${encodeURIComponent(database)}`;
+  const url = `mysql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${encodeURIComponent(database)}`;
+  // AWS の RDS では、サーバー（src/prisma/connection-options.ts）と同じく、CA の証明書で相手を確かめる TLS でつなぐ。
+  // コンテナの起動のときの prisma migrate deploy（backend/Dockerfile）が使う
+  const caPath = process.env.DB_SSL_CA;
+  return caPath ? `${url}?sslcert=${encodeURIComponent(caPath)}&sslaccept=strict` : url;
 }
 
 export default defineConfig({

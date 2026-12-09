@@ -1,0 +1,12 @@
+# イメージに入れないもの（backend/Dockerfile。#98）。
+# 部品と組み立てたものは、コンテナの中で作り直す。秘密の値とテストは入れない
+node_modules
+dist
+coverage
+src/generated
+*.tsbuildinfo
+test
+**/*.spec.ts
+vitest.config*.ts
+.env
+.env.*
