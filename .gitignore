@@ -32,3 +32,6 @@ backend.hcl
 .DS_Store
 Thumbs.db
 .idea/
+
+# データベースのバックアップ（scripts/mysql/backup.ps1。メールアドレスやパスワードのハッシュが入る）
+backups/

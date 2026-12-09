@@ -137,7 +137,7 @@ npm run test:e2e   # 窓口のテスト（Supertest。MySQL につなぐ）
 | `docs/受け入れ条件.md` | 画面とサーバー全体、E2E のテスト | その段階の条件を、手で（または E2E で）確かめられるか |
 | `docs/テスト設計/*.md` | `backend/src/**/*.spec.ts`、`backend/test/`、`frontend/src/**/__tests__/`、`frontend/e2e/` | テストの層と道具（00 の 1章）、観点表の No とテストの対応、分岐網羅の目標（00 の 3章） |
 | `docs/インフラ構成.md` | `infra/*.tf`、`infra/functions/`、`backend/Dockerfile` | 部品と設定の表（RDS のバージョン、タスクの CPU・メモリ、環境変数）、誰が何につながれるか、費用の見込み |
-| `docs/運用ガイド.md` | `scripts/infra/`、`.github/workflows/deploy.yml`、`infra/terraform.tfvars.example` | 作り方・デプロイ・ログの見方・片付け方の手順が、今のコマンドと変数の名前で動くか |
+| `docs/運用ガイド.md` | `scripts/infra/`、`scripts/mysql/`、`.github/workflows/deploy.yml`、`infra/terraform.tfvars.example`、`compose.yaml` | 作り方・デプロイ・ログの見方・片付け方・手元のバックアップと復元の手順が、今のコマンドと変数の名前で動くか |
 | `README.md`、`backend/README.md`、`frontend/README.md` | 全体 | 起動のしかた、コマンド、フォルダの構成 |
 | `CLAUDE.md`、このスキル、`start-servers` | 全体 | 番地、コマンドの名前 |
 
