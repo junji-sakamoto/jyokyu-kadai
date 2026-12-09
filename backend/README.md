@@ -30,6 +30,7 @@ npm run start:dev    # http://localhost:3000 で起動する（変更すると�
 | `npm run db:studio` | ブラウザでデータベースの中身を見る |
 | `npm run demo:seed` | 見本のデータ（ユーザー8人、レビュー22件など）を、窓口を通して入れる。サーバーと画面を起動してから流す。入れ先は `DEMO_BASE_URL`（決めなければ `http://localhost:5173`）。一番上の README の「見本のデータで動かしてみる」 |
 | `npm run demo:seed:many` | 続きの読み込みを試せる「たくさん」のデータ（多読家のレビュー50件、読者25人のフォローと返信）を足す |
+| `npm run demo:photos` | 見本の写真だけを入れ直す。手元の LocalStack は止めると写真が消えるので、Docker を起動し直したあとに流す（データベースには書かない） |
 
 ## フォルダ
 

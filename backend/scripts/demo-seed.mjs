@@ -8,6 +8,9 @@
  * 続きの読み込み（20件ずつ）を試せる「たくさん」のデータを足す（#120。上のデータは残したまま足す）：
  *   npm run demo:seed:many
  *   多読家（tadoku）のレビュー50件、読者25人（reader01〜25）のフォローと返信。本の虫がいれば多読家をフォローする
+ * Docker を起動し直したあと、見本の写真だけを入れ直す（#124。手元の LocalStack は止めると中身が消える）：
+ *   npm run demo:photos
+ *   これだけはデータベースに残っている写真の置き場所へ、写真の置き場（S3_ENDPOINT）に直接置く。何度流してもよい
  *
  * - 窓口（API）を通して入れるので、写真も本物と同じ道（形式の確かめ、位置情報の削除、S3）を通る。
  *   データベースに直接は書かない。そのため、投稿の日時は入れたときの時刻になる
@@ -295,4 +298,69 @@ async function seedMany() {
   console.log(`ログイン：tadoku@example.com、reader01@example.com など。パスワードは全員 ${PASSWORD}`);
 }
 
-await (process.argv.includes('--many') ? seedMany() : seedBasic());
+/**
+ * 見本の写真だけを入れ直す（#124）。手元の写真の置き場（LocalStack）は止めると中身が消えるが、
+ * データベースには写真の置き場所（キー）が残る。そのキーに、投稿したときと同じ絵を置き直す。
+ * データベースには書かない（レビューを直さないので「編集済み」も付かない）
+ */
+async function seedPhotos() {
+  const endpoint = process.env.S3_ENDPOINT;
+  const bucket = process.env.S3_BUCKET;
+  if (!endpoint || !bucket) {
+    console.log('S3_ENDPOINT と S3_BUCKET がないので止めます。手元の LocalStack だけが対象です（AWS の S3 は止めても消えません）');
+    return;
+  }
+  console.log(`入れ先：${BASE}（写真の置き場 ${endpoint} の ${bucket}）`);
+
+  const client = new Client('hon_no_mushi');
+  const login = await client.send('POST', '/auth/login', { email: 'hon_no_mushi@example.com', password: PASSWORD });
+  if (!login.ok) {
+    console.log('見本のユーザー（hon_no_mushi）でログインできないので止めます。先に npm run demo:seed を流してください');
+    return;
+  }
+
+  console.log('== 1. タイムラインから、見本の写真つきレビューを探す');
+  const wanted = REVIEWS.filter((review) => review.photo);
+  /** @type {Map<string, string>} 「書いた人／書籍名」→ 写真の URL */
+  const urls = new Map();
+  let cursor = null;
+  do {
+    const query = new URLSearchParams({ tab: 'all' });
+    if (cursor) query.set('cursor', cursor);
+    const page = await client.request('GET', `/reviews?${query}`);
+    for (const review of page.items) {
+      if (review.photoUrl) urls.set(`${review.user.username}／${review.bookTitle}`, review.photoUrl);
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+
+  console.log('== 2. 同じ絵を、写真の置き場の同じキーに置き直す');
+  const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
+  const s3 = new S3Client({
+    region: process.env.AWS_REGION ?? 'ap-northeast-1',
+    endpoint,
+    forcePathStyle: true,
+    credentials: { accessKeyId: 'test', secretAccessKey: 'test' },
+  });
+  let restored = 0;
+  for (const review of wanted) {
+    const url = urls.get(`${review.by}／${review.bookTitle}`);
+    if (!url) {
+      console.log(`見つかりません（飛ばします）：${review.by}『${review.bookTitle}』`);
+      continue;
+    }
+    // 写真の URL は {置き場}/{バケット}/{キー}?{署名}。キーだけを取り出す
+    const key = decodeURIComponent(new URL(url).pathname).replace(`/${bucket}/`, '');
+    const type = review.photo.type;
+    await s3.send(
+      new PutObjectCommand({ Bucket: bucket, Key: key, Body: await coverImage(review.photo.color, type), ContentType: `image/${type}` }),
+    );
+    restored += 1;
+  }
+
+  console.log('');
+  console.log(`写真を入れ直しました：${restored}件（見本の写真つきレビュー ${wanted.length}件のうち）`);
+}
+
+const mode = process.argv.includes('--photos') ? seedPhotos : process.argv.includes('--many') ? seedMany : seedBasic;
+await mode();
