@@ -1,0 +1,11 @@
+# terraform.tfvars の見本（#100）。これを写して terraform.tfvars を作り、値を入れる。
+# terraform.tfvars は GitHub に上げない（.gitignore の *.tfvars）
+
+# 予算を超えそうなときの知らせを受けるメールアドレス（空なら AWS Budgets を作らない）
+budget_email = ""
+
+# 月の予算（ドル）
+# budget_amount_usd = 10
+
+# 動かすタスクの数（イメージを ECR に上げてから 1 にする。片付ける前は 0 でも 1 でもよい）
+# app_desired_count = 0

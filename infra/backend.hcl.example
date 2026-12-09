@@ -1,0 +1,4 @@
+# backend.hcl の見本（#100）。scripts/infra/bootstrap-state.ps1 が backend.hcl を作る。
+# backend.hcl は GitHub に上げない（AWS のアカウントの番号が入るため。.gitignore）。
+# 使い方：terraform init -backend-config=backend.hcl
+bucket = "jyokyu-kadai-tfstate-<AWS のアカウントの番号>"
