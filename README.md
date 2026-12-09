@@ -2,7 +2,7 @@
 
 読んでいる本・読み終えた本のレビューを、星評価と写真を付けて投稿し、読書仲間と共有する SNS。
 
-スクールの上級課題として、中級課題のタイムライン SNS（`../cyukyu-timeline`）を応用して作る。画面・サーバー・データベースは、中級と別の技術を使う。
+スクールの上級課題として、中級課題のタイムライン SNS（非公開のリポジトリ）を応用して作る。画面・サーバー・データベースは、中級と別の技術を使う。
 
 | 分類 | 中級 | 上級 |
 | --- | --- | --- |
@@ -33,32 +33,60 @@
 | [機能定義書](docs/機能定義書/)（6つ） | 機能ごとの操作の流れ、エラーの文言、サーバーの窓口（API） |
 | [非機能要件](docs/非機能要件.md) | 性能、データの保全、運用、アクセシビリティ、セキュリティ、保守性 |
 | [受け入れ条件](docs/受け入れ条件.md) | 段階ごとに、完成したかを手で確かめる条件 |
-| [テスト設計の方針](docs/テスト設計/00_方針.md) | テストの層と道具、テストの考え方 |
+| [テスト設計](docs/テスト設計/)（8つ） | [00 方針](docs/テスト設計/00_方針.md)（テストの層と道具、考え方）、01〜06 層ごとの観点表（リポジトリ、サービス、窓口、画面のロジック、画面の部品、E2E）、[07 性能](docs/テスト設計/07_性能.md)（見本のデータでの索引と速さの確かめの結果） |
 | [インフラ構成](docs/インフラ構成.md) | AWS の構成図、通信の流れ、部品の設定、誰が何につながれるか、費用 |
-| [運用ガイド](docs/運用ガイド.md) | AWS に作る、デプロイする、ログを見る、片付ける手順 |
-| [テスト設計 07 性能](docs/テスト設計/07_性能.md) | 見本のデータ（レビュー1万件など）での索引と速さの確かめの結果 |
+| [運用ガイド](docs/運用ガイド.md) | AWS に作る、デプロイする、ログを見る、片付ける手順。手元のデータベースのバックアップと復元 |
 | [画面の見本（モック）](mock/index.html) | HTML・CSS・JavaScript だけの、操作できる画面の見本。`mock/index.html` をブラウザで開く（サーバーは要らない。データは保存しない） |
 
 ## 開発の始め方
 
-Docker Desktop を起動しておく。
+前もって用意するもの：Docker Desktop（起動しておく）、Node.js 26（CI とサーバーのコンテナと同じ）、Git。コマンドは Windows の PowerShell で書いてある。
 
-1. `.env.example` を写して `.env` を作り、「ここに〜」のパスワードを自分で決めた値に書き換える（`.env` は GitHub に上げない）
+1. `.env.example` を写して `.env` を作り、「ここに〜」のパスワードと JWT の鍵を自分で決めた値に書き換える（鍵の作り方は `.env.example` にある。`.env` は GitHub に上げない）
 2. MySQL（3306）と、S3 のまねの LocalStack（4566）を起動する
 
-```powershell
-docker compose up -d --wait   # 2つが healthy になるまで待つ
-docker compose ps             # 状態を見る
-docker compose down           # 止める（データは残る）
-```
+   ```powershell
+   docker compose up -d --wait   # 2つが healthy になるまで待つ
+   docker compose ps             # 状態を見る
+   docker compose down           # 止める（データは残る）
+   ```
+
+3. サーバー（3000）を起動する。はじめてのときは、部品を入れてテーブルを作る
+
+   ```powershell
+   cd backend
+   npm install
+   npm run db:migrate   # はじめてのときと、移行が増えたとき
+   npm run start:dev
+   ```
+
+4. 別の PowerShell で、画面（5173）を起動する
+
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+5. ブラウザで `http://localhost:5173` を開き、新規登録する。サーバーの窓口の仕様書（Swagger UI）は `http://localhost:3000/api/docs`
+
+番地は決めてあり、変えない（[技術スタック](docs/技術スタック.md) 5章）。コマンドとテストの流し方の詳しいことは、[backend/README.md](backend/README.md) と [frontend/README.md](frontend/README.md)。
+
+| テスト | 流し方 |
+| --- | --- |
+| サーバーの単体テスト | `backend` で `npm test` |
+| サーバーの窓口のテスト | `backend` で `npm run test:e2e`（使い捨ての MySQL を Docker で立ち上げる） |
+| 画面の単体テスト | `frontend` で `npm test` |
+| E2E（ブラウザで画面を操作） | `frontend` で `npm run e2e`（MySQL と LocalStack を先に起動しておく） |
+
+プルリクエストのたびに、GitHub Actions（`.github/workflows/check.yml`）が、点検・テスト・ビルド・E2E・infra の点検を流す。
 
 - MySQL は、はじめて起動したときに `scripts/mysql/init` が動き、Prisma Migrate のシャドウ用の権限を付ける。`.env` のユーザー名を変えたときは、`docker compose down -v` でデータごと消してから起動し直す
 - LocalStack は、起動のたびに `scripts/localstack/init` が写真用のバケットを作る（LocalStack は止めると中身が消える）
-- データベースのバックアップと復元は `scripts/mysql/backup.ps1`・`restore.ps1`（週に1回。[運用ガイド](docs/運用ガイド.md) 6章）
 
 ## 状態
 
-**すべての段階（0〜6）を作り終え、受け入れ条件 7章（すべての段階のあとで）も確かめた**（[要件定義書](docs/要件定義書.md) 1.5、[受け入れ条件](docs/受け入れ条件.md) 7.1）。性能も、見本のデータで確かめた（[テスト設計 07](docs/テスト設計/07_性能.md)）。AWS は確かめたあと片付けてある。作り直し方は [運用ガイド](docs/運用ガイド.md)。
+**段階6（AWS で動かす）まで作り終え、品質チェックも済んだ。残るのは受け入れ条件 7章（全体）の確かめ**（[要件定義書](docs/要件定義書.md) 1.5）。性能も、見本のデータで確かめた（[テスト設計 07](docs/テスト設計/07_性能.md)）。AWS は確かめたあと片付けてある。作り直し方は [運用ガイド](docs/運用ガイド.md)。
 
 | 段階 | 状態 |
 | --- | --- |
@@ -71,3 +99,4 @@ docker compose down           # 止める（データは残る）
 | 段階5 プロフィール、本棚、フォロー | 完了：サーバーの窓口（プロフィール、本棚、プロフィールの編集、フォローする・解除する、フォロー中・フォロワーの一覧、タイムラインの「フォロー中」）、プロフィールと本棚の画面、プロフィール編集の画面、フォロー中・フォロワー一覧の画面、フォローボタン、名前から本棚へのリンク。受け入れ条件 5章を Chrome・Edge・Firefox・Safari（WebKit）の E2E で確かめ、品質チェックの指摘を直した |
 | 性能の確かめ | 完了：見本のデータ（ユーザー50人、レビュー1万件、参考になった5万件、返信2万件）で、索引（`EXPLAIN`）、N+1、窓口と画面の速さを確かめた。並べ直しが見つかった3つの索引を作り直した |
 | 段階6 AWS で動かす | 完了：サーバーのコンテナ（起動のときに移行、RDS へ TLS、本番は JSON のログ）、Terraform（CloudFront・S3・内側の ALB・ECS Fargate・RDS for MySQL・Secrets Manager・Budgets）、GitHub Actions からのデプロイ（OIDC、Arm のランナー）、infra の点検。受け入れ条件 6章と 4章 6 を AWS で確かめ、`terraform destroy` で片付けた（[インフラ構成](docs/インフラ構成.md)、[運用ガイド](docs/運用ガイド.md)） |
+| すべての段階のあとで | 完了：止めて起動し直してもデータが残る、サーバーが止まっていると「サーバーにつながりません」と出る（中継のエラーの扱いを直した）、`mysqldump` のバックアップと復元の台本と手順書を足して一度試した。受け入れ条件 7章を確かめた |
