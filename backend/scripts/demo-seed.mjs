@@ -5,6 +5,9 @@
  *   npm run demo:seed
  * 入れ先を変える（例：AWS の CloudFront のアドレス。PowerShell）：
  *   $env:DEMO_BASE_URL = 'https://xxxx.cloudfront.net'; npm run demo:seed
+ * 続きの読み込み（20件ずつ）を試せる「たくさん」のデータを足す（#120。上のデータは残したまま足す）：
+ *   npm run demo:seed:many
+ *   多読家（tadoku）のレビュー50件、読者25人（reader01〜25）のフォローと返信。本の虫がいれば多読家をフォローする
  *
  * - 窓口（API）を通して入れるので、写真も本物と同じ道（形式の確かめ、位置情報の削除、S3）を通る。
  *   データベースに直接は書かない。そのため、投稿の日時は入れたときの時刻になる
@@ -134,23 +137,32 @@ async function coverImage(color, type) {
   return type === 'png' ? image.png().toBuffer() : image.jpeg({ quality: 85 }).toBuffer();
 }
 
-async function main() {
+/** 登録する。もう登録されていれば（409）false を返す */
+async function register(client, username) {
+  const response = await client.send('POST', '/auth/register', {
+    username,
+    email: `${username}@example.com`,
+    password: PASSWORD,
+  });
+  if (response.status === 409) return false;
+  if (!response.ok) throw new Error(`${username} の登録が ${response.status} で失敗しました：${await response.text()}`);
+  return true;
+}
+
+async function seedBasic() {
   console.log(`入れ先：${BASE}`);
   const clients = new Map();
 
   console.log('== 1. ユーザーを登録し、表示名と自己紹介を入れる');
   for (const [index, user] of USERS.entries()) {
     const client = new Client(user.username);
-    const response = await client.send('POST', '/auth/register', {
-      username: user.username,
-      email: `${user.username}@example.com`,
-      password: PASSWORD,
-    });
-    if (response.status === 409 && index === 0) {
-      console.log(`${user.username} はもう登録されています。見本のデータは入れてあるので、何もせずに止めます`);
-      return;
+    if (!(await register(client, user.username))) {
+      if (index === 0) {
+        console.log(`${user.username} はもう登録されています。見本のデータは入れてあるので、何もせずに止めます`);
+        return;
+      }
+      throw new Error(`${user.username} がもう登録されています（途中まで入っているかもしれません）`);
     }
-    if (!response.ok) throw new Error(`${user.username} の登録が ${response.status} で失敗しました：${await response.text()}`);
     await client.request('PATCH', '/me/profile', { displayName: user.displayName, bio: user.bio });
     clients.set(user.username, client);
   }
@@ -196,4 +208,91 @@ async function main() {
   console.log(`ログイン：メールは <ユーザー名>@example.com（例：${USERS[0].username}@example.com）、パスワードは全員 ${PASSWORD}`);
 }
 
-await main();
+/** 「たくさん」で多読家が読む本（著作権の切れた作品）。上から順に投稿するので、下のものほどタイムラインの上に出る */
+const MANY_BOOKS = [
+  ['夢十夜', '夏目漱石'], ['それから', '夏目漱石'], ['門', '夏目漱石'], ['行人', '夏目漱石'], ['道草', '夏目漱石'],
+  ['明暗', '夏目漱石'], ['二百十日', '夏目漱石'], ['地獄変', '芥川龍之介'], ['藪の中', '芥川龍之介'], ['トロッコ', '芥川龍之介'],
+  ['芋粥', '芥川龍之介'], ['舞踏会', '芥川龍之介'], ['津軽', '太宰治'], ['富嶽百景', '太宰治'], ['女生徒', '太宰治'],
+  ['ヴィヨンの妻', '太宰治'], ['駈込み訴え', '太宰治'], ['お伽草紙', '太宰治'], ['よだかの星', '宮沢賢治'], ['やまなし', '宮沢賢治'],
+  ['グスコーブドリの伝記', '宮沢賢治'], ['虔十公園林', '宮沢賢治'], ['雁', '森鴎外'], ['山椒大夫', '森鴎外'], ['阿部一族', '森鴎外'],
+  ['青年', '森鴎外'], ['たけくらべ', '樋口一葉'], ['にごりえ', '樋口一葉'], ['十三夜', '樋口一葉'], ['名人伝', '中島敦'],
+  ['李陵', '中島敦'], ['弟子', '中島敦'], ['桜の樹の下には', '梶井基次郎'], ['Kの昇天', '梶井基次郎'], ['ごんぎつね', '新美南吉'],
+  ['手袋を買いに', '新美南吉'], ['蟹工船', '小林多喜二'], ['生まれ出づる悩み', '有島武郎'], ['一房の葡萄', '有島武郎'], ['破戒', '島崎藤村'],
+  ['夜明け前', '島崎藤村'], ['堕落論', '坂口安吾'], ['桜の森の満開の下', '坂口安吾'], ['武蔵野', '国木田独歩'], ['牛肉と馬鈴薯', '国木田独歩'],
+  ['高野聖', '泉鏡花'], ['外科室', '泉鏡花'], ['野菊の墓', '伊藤左千夫'], ['蒲団', '田山花袋'], ['五重塔', '幸田露伴'],
+];
+
+/** 感想は、3つの文の組み合わせで作る（同じ文が続けて並ばないよう、ずらして選ぶ） */
+const OPENINGS = [
+  '昼休みに少しずつ読みました。', '一晩で読み終えました。', '図書館で借りて読みました。', '久しぶりに読み返しました。',
+  '友だちにすすめられて読みました。', '電車の中で読みはじめました。', '休日の午後にゆっくり読みました。',
+];
+const MIDDLES = [
+  '情景の描き方がこまやかで、場面が目に浮かびます。', '登場人物の気持ちの揺れが、静かに伝わってきます。',
+  '短いのに、読み終えてからも考えさせられます。', '古い言葉づかいも、慣れるとリズムが心地よいです。',
+  '思っていたより、ずっとユーモアがありました。', '結末の余韻が長く残りました。', '時代は違っても、悩みは今と同じだと感じました。',
+  '一文一文が短く、読みやすかったです。', '季節の移り変わりの描写が好きです。', '後半で一気に引き込まれました。', '会話のやりとりが生き生きとしています。',
+];
+const CLOSINGS = [
+  'また読み返したいです。', '同じ作家のほかの作品も読みたくなりました。', '感想を話せる人がいたらうれしいです。',
+  '次はゆっくり時間をかけて読みます。', '人にすすめたくなる一冊です。',
+];
+
+const READER_REPLIES = [
+  'この本、気になっていました。', '感想を読んで読みたくなりました。', '私も好きな作品です。', 'どの場面がいちばん好きでしたか？',
+  '同じところで心に残りました。', '次はこれを読んでみます。', '読み返したくなりました。', 'すてきな感想ですね。',
+];
+
+async function seedMany() {
+  console.log(`入れ先：${BASE}`);
+  const tadoku = new Client('tadoku');
+
+  console.log('== 1. 多読家を登録する');
+  if (!(await register(tadoku, 'tadoku'))) {
+    console.log('tadoku はもう登録されています。「たくさん」のデータは入れてあるので、何もせずに止めます');
+    return;
+  }
+  await tadoku.request('PATCH', '/me/profile', { displayName: '多読家', bio: '年に100冊が目標です。短い感想をたくさん書きます。' });
+
+  console.log(`== 2. 多読家がレビューを ${MANY_BOOKS.length}件 投稿する`);
+  let latestId = '';
+  for (const [index, [bookTitle, author]] of MANY_BOOKS.entries()) {
+    const form = new FormData();
+    form.append('bookTitle', bookTitle);
+    form.append('author', author);
+    // 10件のうち3件を読書中にする（読了35件・読書中15件）
+    form.append('status', index % 10 < 3 ? 'READING' : 'FINISHED');
+    form.append('rating', String((index % 5) + 1));
+    form.append('body', OPENINGS[index % OPENINGS.length] + MIDDLES[(index * 3) % MIDDLES.length] + CLOSINGS[(index * 7) % CLOSINGS.length]);
+    const saved = await tadoku.request('POST', '/reviews', form);
+    latestId = saved.id;
+  }
+
+  const readers = Array.from({ length: 25 }, (_, i) => String(i + 1).padStart(2, '0'));
+  console.log(`== 3. 読者 ${readers.length}人を登録し、多読家とフォローし合い、最新のレビューに返信する`);
+  for (const [index, no] of readers.entries()) {
+    const reader = new Client(`reader${no}`);
+    if (!(await register(reader, `reader${no}`))) throw new Error(`reader${no} がもう登録されています（途中まで入っているかもしれません）`);
+    await reader.request('PATCH', '/me/profile', { displayName: `読者${no}`, bio: null });
+    await reader.request('PUT', '/users/tadoku/follow');
+    await tadoku.request('PUT', `/users/reader${no}/follow`);
+    await reader.request('POST', `/reviews/${latestId}/replies`, { body: `${READER_REPLIES[index % READER_REPLIES.length]}（読者${no}）` });
+    if (index % 3 === 0) await reader.request('PUT', `/reviews/${latestId}/helpful`);
+  }
+
+  console.log('== 4. 本の虫がいれば、多読家をフォローする（本の虫の「フォロー中」タブにも続きが出る）');
+  const honNoMushi = new Client('hon_no_mushi');
+  const login = await honNoMushi.send('POST', '/auth/login', { email: 'hon_no_mushi@example.com', password: PASSWORD });
+  if (login.ok) {
+    await honNoMushi.request('PUT', '/users/tadoku/follow');
+    console.log('本の虫が多読家をフォローしました');
+  } else {
+    console.log('本の虫がいないので、飛ばします（先に npm run demo:seed を流すと、ここも入る）');
+  }
+
+  console.log('');
+  console.log(`入れました：多読家のレビュー ${MANY_BOOKS.length}件、読者 ${readers.length}人（多読家とフォローし合い、最新のレビューに返信 ${readers.length}件）`);
+  console.log(`ログイン：tadoku@example.com、reader01@example.com など。パスワードは全員 ${PASSWORD}`);
+}
+
+await (process.argv.includes('--many') ? seedMany() : seedBasic());
