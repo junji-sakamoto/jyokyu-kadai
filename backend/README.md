@@ -28,6 +28,7 @@ npm run start:dev    # http://localhost:3000 で起動する（変更すると�
 | `npm run build` | `dist` に組み立てる |
 | `npm run db:migrate` | `prisma/schema.prisma` の変更から SQL を作り、データベースに当てる |
 | `npm run db:studio` | ブラウザでデータベースの中身を見る |
+| `npm run demo:seed` | 見本のデータ（ユーザー8人、レビュー22件など）を、窓口を通して入れる。サーバーと画面を起動してから流す。入れ先は `DEMO_BASE_URL`（決めなければ `http://localhost:5173`）。一番上の README の「見本のデータで動かしてみる」 |
 
 ## フォルダ
 
