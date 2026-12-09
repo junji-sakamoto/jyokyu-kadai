@@ -3,8 +3,8 @@
  * 写真は S3（手元とGitHub Actions では LocalStack）に保存され、画面は期限付きの URL で出す。
  * S3 から消えたことは、前の URL を開くと 404 になることで確かめる（画面の部品に S3 の道具は入れない）。
  */
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { axe } from './support/axe'
 import {
   choosePhoto,
   expectGoneFromS3,
@@ -189,8 +189,8 @@ test.describe('段階4 写真', () => {
     const item = reviewItem(page, title)
     const photo = reviewPhoto(item, title)
     await expectLoaded(photo)
-    const axe = () => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
-    expect((await axe()).violations).toEqual([])
+    const scan = () => axe(page).analyze()
+    expect((await scan()).violations).toEqual([])
 
     const titleBox = await item.locator('.book-title').boundingBox()
     const photoBox = await photo.boundingBox()
@@ -206,9 +206,9 @@ test.describe('段階4 写真', () => {
     // 写真を選んだダイアログと、理由が出たダイアログ
     const dialog = await openWriteDialog(page)
     await choosePhoto(dialog, photos.jpeg())
-    expect((await axe()).violations).toEqual([])
+    expect((await scan()).violations).toEqual([])
     await choosePhoto(dialog, photos.gif())
     await expect(photoError(dialog)).toBeVisible()
-    expect((await axe()).violations).toEqual([])
+    expect((await scan()).violations).toEqual([])
   })
 })

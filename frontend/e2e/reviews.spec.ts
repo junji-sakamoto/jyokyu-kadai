@@ -3,8 +3,8 @@
  * 本物のサーバーとデータベースにつないで流す。データベースはほかのテストと共有なので、
  * 書籍名にテストのユーザーの名前を入れて、自分のレビューを見分ける。
  */
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { axe } from './support/axe'
 import {
   fillReview,
   openWriteDialog,
@@ -328,8 +328,6 @@ test.describe('守り', () => {
 })
 
 test.describe('アクセシビリティ', () => {
-  const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-
   test('E2-17 タイムライン（自分のレビューあり）、S-9（エラーを出した状態）、S-8、レビュー詳細に問題がない', async ({ page }) => {
     const user = await start(page)
     await postReview(page, { bookTitle: `${user.username} axe`, author: '著者', status: 'FINISHED', rating: 4, body: '感想' })

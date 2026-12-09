@@ -3,8 +3,8 @@
  * Aさんの画面で操作し、Bさん（と Cさん）は別のブラウザ（Cookie を分けた窓）から使う。
  * 用意だけのフォローは窓口へ直接送り、確かめたい操作は画面から行う。
  */
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { axe } from './support/axe'
 import { postReview, reviewId, reviewItem } from './support/reviews'
 import { toast } from './support/toast'
 import { another, start } from './support/users'
@@ -297,28 +297,28 @@ test.describe('段階5 プロフィール、本棚、フォロー', () => {
     })
     await followByApi(b.page, a.username)
     await page.setViewportSize({ width: 375, height: 800 })
-    const axe = () => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    const scan = () => axe(page).analyze()
     const noOverflow = async () =>
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
     await openProfile(page, a.username)
     await noOverflow()
-    expect((await axe()).violations).toEqual([])
+    expect((await scan()).violations).toEqual([])
 
     await openProfile(page, b.user.username)
     await expect(followButton(page)).toBeVisible()
     await noOverflow()
-    expect((await axe()).violations).toEqual([])
+    expect((await scan()).violations).toEqual([])
 
     await page.goto(`/users/${a.username}/followers`)
     await expect(page.locator('li.user-row')).toHaveCount(1)
     await noOverflow()
-    expect((await axe()).violations).toEqual([])
+    expect((await scan()).violations).toEqual([])
 
     await page.goto('/settings/profile')
     await expect(page.getByRole('textbox', { name: '表示名' })).toHaveValue(a.username)
     await noOverflow()
-    expect((await axe()).violations).toEqual([])
+    expect((await scan()).violations).toEqual([])
     await b.context.close()
   })
 })

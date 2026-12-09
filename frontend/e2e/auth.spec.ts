@@ -2,8 +2,8 @@
  * 段階1 新規登録とログインの E2E（docs/テスト設計/06_E2E.md E1-01〜13、受け入れ条件 1章）。
  * 本物のサーバーとデータベースにつないで流す。
  */
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { axe } from './support/axe'
 import { toast } from './support/toast'
 import { fillSignup, login, newUser, signup } from './support/users'
 
@@ -178,8 +178,6 @@ test.describe('ログインの守り', () => {
 })
 
 test.describe('アクセシビリティ', () => {
-  const axe = (page: import('@playwright/test').Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-
   test('E1-13 ログイン・新規登録（エラーを出した状態）・タイムラインに、アクセシビリティの問題がない', async ({ page }) => {
     await page.goto('/login')
     await expect(page.getByLabel('メールアドレス')).toBeFocused()

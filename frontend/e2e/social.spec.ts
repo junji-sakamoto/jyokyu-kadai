@@ -3,8 +3,8 @@
  * Aさんが書いたレビューに、Bさん（と Cさん）が別のブラウザ（Cookie を分けた窓）から参考になったを付け、返信する。
  * 数はサーバーにも聞いて、画面の数と同じかを確かめる。
  */
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type Page } from '@playwright/test'
+import { axe } from './support/axe'
 import { fillReview, postReview, reviewDialog, reviewId, reviewItem } from './support/reviews'
 import { toast } from './support/toast'
 import { another, start, type TestUser } from './support/users'
@@ -330,18 +330,18 @@ test.describe('キーボードとアクセシビリティ', () => {
   test('E3-14 返信のあるレビュー詳細、返信を送れない理由を出した状態、返信の削除の確認に、アクセシビリティの問題がない', async ({ page, browser }) => {
     const { title, id, b } = await setup(page, browser)
     await b.context.close()
-    const axe = () => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    const scan = () => axe(page).analyze()
     await openDetail(page, id, title)
     await reply(page, '自分の返信')
-    expect((await axe()).violations).toEqual([])
+    expect((await scan()).violations).toEqual([])
 
     await replyBox(page).fill('あ'.repeat(281))
     await page.locator('.reply-form .guard').click()
     await expect(toast(page)).toHaveText('280文字以内にしてください（今は281文字）')
-    expect((await axe()).violations).toEqual([])
+    expect((await scan()).violations).toEqual([])
 
     await replies(page).first().getByRole('button', { name: '削除' }).click()
     await expect(confirmDialog(page, /この返信を削除しますか/)).toBeVisible()
-    expect((await axe()).violations).toEqual([])
+    expect((await scan()).violations).toEqual([])
   })
 })
