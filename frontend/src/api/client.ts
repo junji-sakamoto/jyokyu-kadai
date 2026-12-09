@@ -91,13 +91,17 @@ async function send(method: Method, path: string, body: unknown): Promise<Respon
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError({
-      status: 0,
-      code: 'NETWORK',
-      detail: 'サーバーにつながりません。時間をおいて、もう一度お試しください',
-    })
+    throw new ApiError({ status: 0, code: 'NETWORK', detail: NETWORK_MESSAGE })
   }
 }
+
+const NETWORK_MESSAGE = 'サーバーにつながりません。時間をおいて、もう一度お試しください'
+
+/**
+ * 途中の取り次ぎが「サーバーに届かない」ときに返す状態（#110）。
+ * 手元では Vite の中継が 502、AWS ではタスクが動いていないと ALB が 503 を、ProblemDetail でない形で返す
+ */
+const GATEWAY_STATUSES = [502, 503, 504]
 
 async function readBody<T>(response: Response): Promise<T> {
   if (response.status === 204) return undefined as T
@@ -112,6 +116,10 @@ async function toApiError(response: Response): Promise<ApiError> {
     }
   } catch {
     // ProblemDetail でない返事（取り次ぎのエラーの HTML など）は、下でまとめて扱う
+  }
+  // サーバー自身の 503（写真を保存できない）は ProblemDetail なので、上で返している
+  if (GATEWAY_STATUSES.includes(response.status)) {
+    return new ApiError({ status: response.status, code: 'NETWORK', detail: NETWORK_MESSAGE })
   }
   return new ApiError({
     status: response.status,

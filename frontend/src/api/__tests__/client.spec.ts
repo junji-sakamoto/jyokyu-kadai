@@ -1,4 +1,4 @@
-// 通信（docs/テスト設計/04_画面のロジック.md AP-01〜12。根拠：機能定義書 01 4.3、7.1）
+// 通信（docs/テスト設計/04_画面のロジック.md AP-01〜13。根拠：機能定義書 01 4.3、7.1）
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { ApiError, apiRequest, setSessionExpiredHandler } from '../client'
 
@@ -62,8 +62,8 @@ describe('apiRequest', () => {
   })
 
   it('AP-04 ProblemDetail でないエラーの返事も ApiError（UNKNOWN）にする', async () => {
-    fetchMock.mockResolvedValue(new Response('<html>Bad Gateway</html>', { status: 502 }))
-    await expect(apiRequest('GET', '/x')).rejects.toMatchObject({ status: 502, code: 'UNKNOWN', message: '処理できませんでした。もう一度お試しください' })
+    fetchMock.mockResolvedValue(new Response('<html>Internal Server Error</html>', { status: 500 }))
+    await expect(apiRequest('GET', '/x')).rejects.toMatchObject({ status: 500, code: 'UNKNOWN', message: '処理できませんでした。もう一度お試しください' })
   })
 
   it('AP-04 JSON でも code や detail がなければ UNKNOWN', async () => {
@@ -76,6 +76,22 @@ describe('apiRequest', () => {
     const error = (await apiRequest('GET', '/x').catch((e: unknown) => e)) as ApiError
     expect(error).toMatchObject({ status: 0, code: 'NETWORK', message: 'サーバーにつながりません。時間をおいて、もう一度お試しください' })
     expect(error.displayMessage).toBe(error.message)
+  })
+
+  it.each([
+    [502, ''],
+    [503, '<html><body>503 Service Temporarily Unavailable</body></html>'],
+    [504, 'Gateway Timeout'],
+  ])('AP-13 取り次ぎが %i を ProblemDetail でない形で返したら、つながらないときと同じ NETWORK にする（#110）', async (status, text) => {
+    fetchMock.mockResolvedValue(new Response(text, { status, headers: { 'Content-Type': 'text/plain' } }))
+    const error = (await apiRequest('GET', '/x').catch((e: unknown) => e)) as ApiError
+    expect(error).toMatchObject({ status, code: 'NETWORK', message: 'サーバーにつながりません。時間をおいて、もう一度お試しください' })
+    expect(error.displayMessage).toBe(error.message)
+  })
+
+  it('AP-13 サーバー自身の 503（ProblemDetail）は、そのまま読む', async () => {
+    fetchMock.mockResolvedValue(problem(503, 'SERVICE_UNAVAILABLE', { errorId: 'e1' }))
+    await expect(apiRequest('GET', '/x')).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE', errorId: 'e1' })
   })
 
   it('AP-06 401 TOKEN_INVALID なら、1回だけ出し直して、同じ頼みを送り直す', async () => {
