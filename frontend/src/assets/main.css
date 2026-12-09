@@ -288,6 +288,55 @@ a.book-title:hover {
   text-decoration: underline;
 }
 
+/*
+ * 吹き出し（HoverHint.vue。docs/画面設計.md 4章。#122）。リンクにマウスを重ねたとき、
+ * またはキーボードで選んだとき、すぐ下（.hover-hint-above なら上）にすぐ出す。タッチだけの端末では、マウスを重ねることがないので出さない。
+ * すき間なく包みの中に出すので、吹き出しの上にマウスを動かしても消えない。Esc で消したら .hover-hint-dismissed
+ */
+.hover-hint {
+  position: relative;
+}
+
+.hover-hint-text {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: min(18rem, 80vw);
+  padding: 4px 8px;
+  border-radius: 6px;
+  /* 文字と地の色を入れかえる。明るい表示でも暗い表示でも、差がはっきりする */
+  background: var(--color-text);
+  color: var(--color-background);
+  font-size: 0.8rem;
+  font-weight: normal;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+}
+
+@media (hover: hover) {
+  .hover-hint:hover > .hover-hint-text {
+    display: block;
+  }
+}
+
+.hover-hint:has(:focus-visible) > .hover-hint-text {
+  display: block;
+}
+
+/* ユーザー名の吹き出しは上に出す。下に出すと、次に押しそうな書籍名をふさぐため */
+.hover-hint-above > .hover-hint-text {
+  top: auto;
+  bottom: 100%;
+}
+
+.hover-hint.hover-hint-dismissed > .hover-hint-text {
+  display: none;
+}
+
 .book-author {
   color: var(--color-muted);
   margin-left: 8px;

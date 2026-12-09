@@ -4,9 +4,11 @@ import { RouterLink } from 'vue-router'
 import type { HelpfulState } from '@/api/helpfuls'
 import type { Review } from '@/api/reviews'
 import HelpfulButton from '@/components/HelpfulButton.vue'
+import HoverHint from '@/components/HoverHint.vue'
 import ReviewPhoto from '@/components/ReviewPhoto.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatDate, formatDateTime, formatFullDate, formatRelative } from '@/utils/datetime'
+import { DETAIL_HINT, profileHint } from '@/utils/hints'
 
 /**
  * レビューの表示（S-3、S-4、S-5 で共通。docs/画面設計.md 7章）。
@@ -14,6 +16,7 @@ import { formatDate, formatDateTime, formatFullDate, formatRelative } from '@/ut
  *
  * 写真があれば、書籍名・星の行の横（スマートフォンと S-4 では感想の上）に出す（#73）。
  * 書いた人の表示名と @ID は、押すとその人の S-5 を開くリンクにする（機能定義書 06 4.6）。
+ * そのリンクと書籍名のリンクには、押すと何が起きるかの吹き出しを付ける（#122）。
  *
  * 「参考になった」はほかの人のレビューだけボタンにし、自分のレビューは数だけを出す（機能定義書 03 2章。#61）。
  * 付けた・取り消したあとの数と、レビューが消されていたことを親に知らせる
@@ -73,10 +76,12 @@ onBeforeUnmount(() => observer?.disconnect())
   <article class="card review">
     <div class="review-meta">
       <!-- 押すと、書いた人の S-5 を開く（F-67。#88） -->
-      <RouterLink :to="profileLink" class="user-name">
-        <span class="display-name">{{ review.user.displayName }}</span>
-        <span class="handle">@{{ review.user.username }}</span>
-      </RouterLink>
+      <HoverHint v-slot="{ describedby }" placement="above" :text="profileHint(review.user.displayName, isMine)">
+        <RouterLink :to="profileLink" class="user-name" :aria-describedby="describedby">
+          <span class="display-name">{{ review.user.displayName }}</span>
+          <span class="handle">@{{ review.user.username }}</span>
+        </RouterLink>
+      </HoverHint>
       <span aria-hidden="true">・</span>
       <time :datetime="review.createdAt" :title="formatDateTime(review.createdAt)">{{ createdText }}</time>
       <template v-if="review.editedAt">
@@ -88,7 +93,9 @@ onBeforeUnmount(() => observer?.disconnect())
     <div class="review-head" :class="{ 'review-head-detail': detail }">
       <div class="review-head-text">
         <h1 v-if="detail" class="book-title">『{{ review.bookTitle }}』</h1>
-        <RouterLink v-else :to="detailLink" class="book-title">『{{ review.bookTitle }}』</RouterLink>
+        <HoverHint v-else v-slot="{ describedby }" :text="DETAIL_HINT">
+          <RouterLink :to="detailLink" class="book-title" :aria-describedby="describedby">『{{ review.bookTitle }}』</RouterLink>
+        </HoverHint>
         <span v-if="review.author" class="book-author">{{ review.author }}</span>
         <div class="rating-line">
           <span class="rating">

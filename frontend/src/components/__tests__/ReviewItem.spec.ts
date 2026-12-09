@@ -198,4 +198,23 @@ describe('ReviewItem', () => {
     expect(link).toHaveAttribute('href', '/users/yamada_taro')
   })
 
+  it('RI-16 表示名と書籍名のリンクには、押すと何が起きるかの吹き出しを付ける。自分のレビューなら「自分のページ」（#122）', async () => {
+    const { unmount } = await setup({ review: review() })
+    expect(screen.getByRole('link', { name: /^山田太郎\s*@yamada_taro$/ })).toHaveAccessibleDescription(
+      '山田太郎さんのページを開きます（フォローはここから）',
+    )
+    expect(screen.getByRole('link', { name: '『星の王子さま』' })).toHaveAccessibleDescription(
+      'レビューの詳細を開きます（返信はここから）',
+    )
+    unmount()
+
+    await setup({ review: review() }, '1')
+    expect(screen.getByRole('link', { name: /^山田太郎\s*@yamada_taro$/ })).toHaveAccessibleDescription('自分のページを開きます')
+  })
+
+  it('RI-17 詳細の形では、書籍名は見出しなので吹き出しを付けない（#122）', async () => {
+    await setup({ review: review(), detail: true })
+    expect(screen.getAllByRole('tooltip', { hidden: true })).toHaveLength(1)
+  })
+
 })

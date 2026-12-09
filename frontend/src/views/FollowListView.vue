@@ -5,8 +5,10 @@ import { ApiError } from '@/api/client'
 import { fetchFollowList, fetchProfile, type FollowList, type FollowState, type FollowUser, type Profile } from '@/api/users'
 import BackLink from '@/components/BackLink.vue'
 import FollowButton from '@/components/FollowButton.vue'
+import HoverHint from '@/components/HoverHint.vue'
 import { usePagedList } from '@/composables/usePagedList'
 import { useAuthStore } from '@/stores/auth'
+import { profileHint } from '@/utils/hints'
 
 /**
  * S-7 フォロー中・フォロワー一覧（docs/画面設計.md 11章、docs/機能定義書/06_プロフィール・本棚・フォロー.md 4.5）。
@@ -85,9 +87,11 @@ const profileLink = (username: string) => ({ name: 'profile', params: { username
     </div>
     <template v-else-if="profile">
       <h1 class="page-title">
-        <RouterLink :to="profileLink(profile.username)" class="user-name"
-          ><span class="display-name">{{ profile.displayName }}さん</span> <span class="handle">@{{ profile.username }}</span></RouterLink
-        >
+        <HoverHint v-slot="{ describedby }" placement="above" :text="profileHint(profile.displayName, profile.id === auth.user?.id)">
+          <RouterLink :to="profileLink(profile.username)" class="user-name" :aria-describedby="describedby"
+            ><span class="display-name">{{ profile.displayName }}さん</span> <span class="handle">@{{ profile.username }}</span></RouterLink
+          >
+        </HoverHint>
       </h1>
 
       <nav class="tabs" aria-label="フォロー">
@@ -118,9 +122,11 @@ const profileLink = (username: string) => ({ name: 'profile', params: { username
           <li v-for="user in users" :key="user.id" class="user-row">
             <div class="user-row-main">
               <div>
-                <RouterLink :to="profileLink(user.username)" class="user-name"
-                  ><span class="display-name">{{ user.displayName }}</span> <span class="handle">@{{ user.username }}</span></RouterLink
-                >
+                <HoverHint v-slot="{ describedby }" placement="above" :text="profileHint(user.displayName, user.id === auth.user?.id)">
+                  <RouterLink :to="profileLink(user.username)" class="user-name" :aria-describedby="describedby"
+                    ><span class="display-name">{{ user.displayName }}</span> <span class="handle">@{{ user.username }}</span></RouterLink
+                  >
+                </HoverHint>
                 <span v-if="user.followsMe" class="followed-by">フォローされています</span>
               </div>
               <p v-if="user.bio" class="user-row-bio">{{ user.bio }}</p>
