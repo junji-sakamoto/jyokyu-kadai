@@ -1,3 +1,7 @@
 # コンテナの中（Linux）で動くスクリプトは、Windows でも改行を LF のままにする。
 # CRLF になると、bash が「\r」を読めずに止まる。
 *.sh text eol=lf
+
+# CloudFront の関数（infra/cloudfront.tf が file() で中身をそのまま送る）。改行がパソコンで変わると、
+# terraform plan に書きかえが出るので、LF に固定する（#104）
+infra/functions/*.js text eol=lf
