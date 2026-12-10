@@ -23,6 +23,7 @@ npm run dev          # http://localhost:5173 で起動する（変更すると�
 | `npm run build` | 型のチェックをして、`dist` に組み立てる |
 | `npm run e2e` | ブラウザ（Chromium）で画面を操作し、サーバーとデータベースまで通して確かめる。サーバー（3000）と画面（5173）が動いていればそれを使い、なければ組み立てて起動する（画面は本番と同じ作り方）。MySQL は先に起動しておく |
 | `npm run e2e:all-browsers` | 同じ確かめを、Chromium・Firefox・Edge・WebKit で流す（受け入れ条件は Chrome・Edge・Firefox で確かめ、Safari の代わりに WebKit。WebKit は先に `npx playwright install webkit` で入れる） |
+| `npm run demo:video` | README の機能ごとの動画（字幕つき）を撮り、`docs/videos` に MP4 と GIF を置く（`playwright.config.demo.ts`、台本は `e2e/demo-video/*.video.ts`、変換は `scripts/demo-video-convert.mjs`）。見本のデータだけを入れたデータベースで、サーバーと画面を先に起動しておく。ffmpeg が要る。E2E と CI には入らない |
 
 はじめて流す前に、`npx playwright install chromium firefox msedge` でブラウザを入れる。テストのユーザーは毎回ちがう名前で作るので、手元の開発用のデータとはぶつからない（そのぶん、手元のデータベースにテストのユーザーがたまる）。
 
@@ -41,4 +42,4 @@ npm run dev          # http://localhost:5173 で起動する（変更すると�
 | `src/validation/`、`src/utils/` | 入力のチェック（画面設計 13章。レビュー、返信、写真、プロフィール）、文字数の数え方、日時の出し方（「3分前」など。日本の時刻）、ログイン後の戻り先の確かめ |
 | `src/assets/main.css` | 全体の見た目（色の変数、ダークモード、ボタン・入力欄、レビューの表示、ダイアログ） |
 | `src/**/__tests__/` | 単体テスト（観点表は docs/テスト設計/04・05） |
-| `e2e/` | ブラウザでのテスト |
+| `e2e/` | ブラウザでのテスト（`e2e/demo-video/` は README の動画を撮る台本） |
