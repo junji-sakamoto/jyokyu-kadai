@@ -11,6 +11,78 @@
 | データベース | PostgreSQL ＋ MyBatis | MySQL ＋ Prisma |
 | インフラ | AWS（CloudFront、S3、ECS Fargate、RDS）、Terraform | 同じ |
 
+## 技術スタック
+
+バージョンは、`package-lock.json`・`compose.yaml`・`backend/Dockerfile`・`infra/` に固定してある値。選んだ理由と、選ばなかったものは [技術スタック](docs/技術スタック.md) に書いてある。
+
+### 画面（`frontend`）
+
+| ライブラリ | バージョン | 役目 |
+| --- | --- | --- |
+| TypeScript | 6.0.3 | 言語 |
+| Vue（Composition API、`<script setup>`） | 3.5.46 | 画面の部品 |
+| Vue Router | 5.6.1 | 画面の移動（URL） |
+| Pinia | 4.1.0 | 状態の置き場所（ログイン中のユーザー、お知らせ、確かめのダイアログ） |
+| Vite、@vitejs/plugin-vue | 8.4.1、6.1.1 | 開発のサーバーと組み立て |
+| vue-tsc | 3.3.14 | `.vue` の中も含めた型の検査 |
+| vite-plugin-vue-devtools | 8.2.1 | 開発のときだけ使う Vue の調べる道具 |
+| npm-run-all2 | 9.1.0 | 型の検査と組み立てを並べて流す |
+
+見た目は CSS（`<style scoped>`）だけで書き、見た目の部品集は使っていない。画面とサーバーのやり取りは、ブラウザの `fetch` を薄く包んだもの（`src/api/client.ts`）。
+
+### サーバー（`backend`）
+
+| ライブラリ | バージョン | 役目 |
+| --- | --- | --- |
+| Node.js | 26.13.0（LTS） | 実行の環境（コンテナは `node:26.13.0-slim`） |
+| TypeScript | 6.0.3 | 言語（ESM） |
+| NestJS（@nestjs/common、core、platform-express） | 12.6.3 | 枠組み（コントローラー、サービス、DI、ガード、パイプ）。中で Express 5.3.0 が動く |
+| @nestjs/config | 12.1.1 | `.env` と環境変数の読み込み |
+| @nestjs/jwt | 12.0.5 | ログインのトークン（JWT）を作る・確かめる |
+| bcryptjs | 3.0.3 | パスワードのハッシュ（bcrypt の方式） |
+| cookie-parser | 1.4.7 | Cookie（HttpOnly のトークン）を読む |
+| class-validator、class-transformer | 0.15.1、0.5.1 | 入力のチェック（ValidationPipe） |
+| @nestjs/swagger | 12.1.3 | 窓口の仕様書（OpenAPI、Swagger UI。手元だけ） |
+| @nestjs/terminus | 12.2.0 | 動いているかの確かめ（`/health`） |
+| sharp | 0.35.6 | 写真の読み直し（位置情報を消す、向きを正す） |
+| AWS SDK v3（@aws-sdk/client-s3、s3-request-presigner） | 3.1185.0 | S3 への写真の保存・削除、期限付きの URL |
+| rxjs、reflect-metadata | 7.8.2、0.2.2 | NestJS が使う部品 |
+
+### データベース
+
+| もの | バージョン | 役目 |
+| --- | --- | --- |
+| MySQL | 8.4.13（LTS。手元は Docker の `mysql:8.4.13`、AWS は RDS for MySQL） | データベース（`utf8mb4`、`utf8mb4_0900_ai_ci`） |
+| Prisma（prisma、@prisma/client） | 7.10.1 | データベースとのやり取り（型つき）と、テーブルの変更の管理（Prisma Migrate） |
+| @prisma/adapter-mariadb（中の mariadb） | 7.10.1（3.5.4） | Prisma から MySQL へのつなぎ（ドライバーアダプター） |
+
+### テストと点検
+
+| ライブラリ | バージョン | 役目 |
+| --- | --- | --- |
+| Vitest、@vitest/coverage-v8 | サーバー 4.1.12、画面 5.1.2 | 単体テストと、通った行の割合 |
+| Supertest | 7.3.2 | サーバーの窓口を呼んで確かめる |
+| Testcontainers（testcontainers、@testcontainers/mysql、localstack） | 12.2.2 | テストのたびに Docker で MySQL・LocalStack を立ち上げる |
+| @nestjs/testing | 12.6.3 | NestJS の部品を組んでテストする |
+| Vue Testing Library、@testing-library/user-event、jest-dom | 8.1.0、14.6.14、8.0.0 | 画面の部品を、利用者と同じように押して確かめる |
+| @vue/test-utils | 2.6.0 | Vue Testing Library の土台 |
+| jsdom | 30.1.3 | ブラウザを開かずに画面の部品を動かす |
+| Playwright（@playwright/test） | 1.65.2 | E2E（Chrome・Edge・Firefox・WebKit で画面を操作） |
+| @axe-core/playwright | 4.14.0 | E2E の中でのアクセシビリティの確かめ（WCAG 2.1 A・AA） |
+| Oxlint（サーバーは oxlint-tsgolint で型も見る） | 1.96.0（7.0.2009） | コードの点検。警告も失敗にする |
+| Prettier | 3.10.1 | サーバーのコードの整え（CI で確かめる） |
+
+### インフラと道具
+
+| もの | バージョン | 役目 |
+| --- | --- | --- |
+| Docker Desktop、Docker Compose（`compose.yaml`） | — | 手元で MySQL と LocalStack を動かす |
+| LocalStack | 4.14.0 | 手元の S3 のまね |
+| Terraform | 1.16.6（AWS プロバイダー 6.71.0、random 3.9.1） | AWS の部品を作る・片付ける |
+| AWS | — | CloudFront、S3（画面と写真）、ALB、ECS Fargate（Arm、0.5 vCPU・1GB）、RDS for MySQL（`db.t4g.micro`）、Secrets Manager、CloudWatch Logs、Budgets |
+| AWS CLI | 2.38 | デプロイと確かめ |
+| GitHub Actions | — | プルリクエストごとの点検（`check.yml`）、AWS へのデプロイ（`deploy.yml`。OIDC でつなぐ） |
+
 ## 課題の必須機能との対応
 
 | 課題の必須機能 | このアプリ |
